@@ -969,6 +969,31 @@ var VALID_PANEL_ACTIONS = [
       mode: "add",
       removeRoleIds: ["223456789012345678"]
     }
+  },
+  {
+    name: "formul\xE1rio m\xEDnimo (0.16.0)",
+    action: {
+      kind: "form",
+      title: "Den\xFAncia",
+      questions: [{ id: "oque", label: "O que aconteceu?", style: "paragraph" }],
+      channelId: "323456789012345678"
+    }
+  },
+  {
+    name: "formul\xE1rio completo (0.16.0)",
+    action: {
+      kind: "form",
+      title: "Inscri\xE7\xE3o na staff",
+      questions: [
+        { id: "nome", label: "Como quer ser chamado?", maxLength: 80, placeholder: "Ana" },
+        { id: "idade", label: "Idade", required: true, maxLength: 3 },
+        { id: "porque", label: "Por que quer entrar?", style: "paragraph", required: false }
+      ],
+      channelId: "323456789012345678",
+      confirmation: "Recebemos sua inscri\xE7\xE3o. Responderemos em at\xE9 3 dias.",
+      mentionRoleIds: ["423456789012345678"],
+      maxPerDay: 2
+    }
   }
 ];
 var INVALID_PANEL_ACTIONS = [
@@ -991,6 +1016,36 @@ var INVALID_PANEL_ACTIONS = [
   {
     name: "dm que n\xE3o \xE9 booleano",
     action: { kind: "reply_text", text: "oi", dm: "sim" }
+  },
+  {
+    name: "formul\xE1rio com t\xEDtulo acima de 45 caracteres",
+    action: {
+      kind: "form",
+      title: "Formul\xE1rio de inscri\xE7\xE3o para a equipe de modera\xE7\xE3o",
+      questions: [{ id: "a", label: "Nome" }],
+      channelId: "323456789012345678"
+    }
+  },
+  {
+    name: "formul\xE1rio com 6 perguntas",
+    action: {
+      kind: "form",
+      title: "Longo",
+      questions: Array.from({ length: 6 }, (_, i) => ({ id: `p${i}`, label: `Pergunta ${i}` })),
+      channelId: "323456789012345678"
+    }
+  },
+  {
+    name: "formul\xE1rio com perguntas de mesmo id",
+    action: {
+      kind: "form",
+      title: "Repetido",
+      questions: [
+        { id: "a", label: "Nome" },
+        { id: "a", label: "Idade" }
+      ],
+      channelId: "323456789012345678"
+    }
   }
 ];
 // Annotate the CommonJS export names for ESM import in node:

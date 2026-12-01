@@ -22,6 +22,7 @@ var index_exports = {};
 __export(index_exports, {
   ACTION_SLOT_URL: () => ACTION_SLOT_URL,
   ERROR_CODES: () => ERROR_CODES,
+  FORM_LIMITS: () => FORM_LIMITS,
   LIMITS: () => LIMITS,
   MECHANICS: () => MECHANICS,
   OUTCOMES: () => OUTCOMES,
@@ -50,6 +51,8 @@ __export(index_exports, {
   embedTotalChars: () => embedTotalChars,
   emojiSchema: () => emojiSchema,
   eventDropsConfigSchema: () => eventDropsConfigSchema,
+  formActionSchema: () => formActionSchema,
+  formQuestionSchema: () => formQuestionSchema,
   interactivePanelSchema: () => interactivePanelSchema,
   interactivePanelsConfigSchema: () => interactivePanelsConfigSchema,
   isComponentV2: () => isComponentV2,
@@ -705,12 +708,55 @@ var ticketOpenActionSchema = import_zod7.z.object({
   kind: import_zod7.z.literal("ticket_open"),
   categoryId: import_zod7.z.string().min(1).max(40)
 });
+var FORM_LIMITS = {
+  /** Campos por modal. */
+  QUESTIONS_MAX: 5,
+  /** Título do modal. */
+  TITLE_MAX: 45,
+  /** Rótulo de cada pergunta. */
+  LABEL_MAX: 45,
+  /** Texto de exemplo (placeholder) de cada pergunta. */
+  PLACEHOLDER_MAX: 100,
+  /** Tamanho máximo de uma resposta. */
+  ANSWER_MAX: 4e3,
+  /** Cargos marcados no canal de destino a cada envio. */
+  MENTION_ROLES_MAX: 5,
+  /** Envios por pessoa por dia em cada formulário: padrão e teto configurável. */
+  PER_DAY_DEFAULT: 5,
+  PER_DAY_MAX: 50
+};
+var formQuestionSchema = import_zod7.z.object({
+  /** Id estável da pergunta (custom_id do campo no modal). */
+  id: import_zod7.z.string().min(1).max(32).regex(/^[A-Za-z0-9_-]+$/),
+  label: import_zod7.z.string().min(1).max(FORM_LIMITS.LABEL_MAX),
+  style: import_zod7.z.enum(["short", "paragraph"]).default("short"),
+  required: import_zod7.z.boolean().default(true),
+  /** Ausente = o máximo do Discord (4000). */
+  maxLength: import_zod7.z.number().int().min(1).max(FORM_LIMITS.ANSWER_MAX).optional(),
+  placeholder: import_zod7.z.string().max(FORM_LIMITS.PLACEHOLDER_MAX).optional()
+});
+var formActionSchema = import_zod7.z.object({
+  kind: import_zod7.z.literal("form"),
+  title: import_zod7.z.string().min(1).max(FORM_LIMITS.TITLE_MAX),
+  questions: import_zod7.z.array(formQuestionSchema).min(1).max(FORM_LIMITS.QUESTIONS_MAX),
+  /** Canal (do mesmo servidor) que recebe as respostas. */
+  channelId: snowflakeSchema,
+  /** Resposta só para quem enviou. Ausente = texto padrão do bot. */
+  confirmation: import_zod7.z.string().max(2e3).optional(),
+  /** Cargos marcados na mensagem das respostas. Ausente = ninguém é marcado. */
+  mentionRoleIds: import_zod7.z.array(snowflakeSchema).max(FORM_LIMITS.MENTION_ROLES_MAX).optional(),
+  maxPerDay: import_zod7.z.number().int().min(1).max(FORM_LIMITS.PER_DAY_MAX).optional()
+}).refine((f) => new Set(f.questions.map((q) => q.id)).size === f.questions.length, {
+  message: "duas perguntas com o mesmo id",
+  path: ["questions"]
+});
 var panelActionSchema = import_zod7.z.discriminatedUnion("kind", [
   replyTextActionSchema,
   roleActionSchema,
   savedMsgActionSchema,
   savedMessageActionSchema,
-  ticketOpenActionSchema
+  ticketOpenActionSchema,
+  formActionSchema
 ]);
 var BUTTON_STYLES = ["primary", "secondary", "success", "danger"];
 var panelButtonSchema = import_zod7.z.object({
@@ -994,6 +1040,7 @@ var eventDropsConfigSchema = import_zod8.z.object({
 0 && (module.exports = {
   ACTION_SLOT_URL,
   ERROR_CODES,
+  FORM_LIMITS,
   LIMITS,
   MECHANICS,
   OUTCOMES,
@@ -1022,6 +1069,8 @@ var eventDropsConfigSchema = import_zod8.z.object({
   embedTotalChars,
   emojiSchema,
   eventDropsConfigSchema,
+  formActionSchema,
+  formQuestionSchema,
   interactivePanelSchema,
   interactivePanelsConfigSchema,
   isComponentV2,

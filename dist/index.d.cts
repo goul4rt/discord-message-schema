@@ -1368,6 +1368,60 @@ declare const panelGateSchema: z.ZodObject<{
 }, z.core.$strip>;
 /** Teto de cargos que uma ação de cargo tira ao dar (troca: dá A, tira B). */
 declare const ROLE_ACTION_REMOVE_MAX = 5;
+/** Limites do formulário (0.16.0), os mesmos que o Discord impõe ao modal. */
+declare const FORM_LIMITS: {
+    /** Campos por modal. */
+    readonly QUESTIONS_MAX: 5;
+    /** Título do modal. */
+    readonly TITLE_MAX: 45;
+    /** Rótulo de cada pergunta. */
+    readonly LABEL_MAX: 45;
+    /** Texto de exemplo (placeholder) de cada pergunta. */
+    readonly PLACEHOLDER_MAX: 100;
+    /** Tamanho máximo de uma resposta. */
+    readonly ANSWER_MAX: 4000;
+    /** Cargos marcados no canal de destino a cada envio. */
+    readonly MENTION_ROLES_MAX: 5;
+    /** Envios por pessoa por dia em cada formulário: padrão e teto configurável. */
+    readonly PER_DAY_DEFAULT: 5;
+    readonly PER_DAY_MAX: 50;
+};
+/** Uma pergunta do modal: vira um campo de texto curto ou de parágrafo. */
+declare const formQuestionSchema: z.ZodObject<{
+    id: z.ZodString;
+    label: z.ZodString;
+    style: z.ZodDefault<z.ZodEnum<{
+        short: "short";
+        paragraph: "paragraph";
+    }>>;
+    required: z.ZodDefault<z.ZodBoolean>;
+    maxLength: z.ZodOptional<z.ZodNumber>;
+    placeholder: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>;
+/**
+ * Abre um formulário (modal) e posta as respostas num canal do servidor (0.16.0).
+ * O bot não guarda as respostas: só posta. Limite fixo de 1 envio a cada 60 s
+ * por pessoa e formulário, e `maxPerDay` por dia (ausente = 5).
+ */
+declare const formActionSchema: z.ZodObject<{
+    kind: z.ZodLiteral<"form">;
+    title: z.ZodString;
+    questions: z.ZodArray<z.ZodObject<{
+        id: z.ZodString;
+        label: z.ZodString;
+        style: z.ZodDefault<z.ZodEnum<{
+            short: "short";
+            paragraph: "paragraph";
+        }>>;
+        required: z.ZodDefault<z.ZodBoolean>;
+        maxLength: z.ZodOptional<z.ZodNumber>;
+        placeholder: z.ZodOptional<z.ZodString>;
+    }, z.core.$strip>>;
+    channelId: z.ZodString;
+    confirmation: z.ZodOptional<z.ZodString>;
+    mentionRoleIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    maxPerDay: z.ZodOptional<z.ZodNumber>;
+}, z.core.$strip>;
 declare const panelActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     kind: z.ZodLiteral<"reply_text">;
     text: z.ZodString;
@@ -1398,6 +1452,24 @@ declare const panelActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
 }, z.core.$strip>, z.ZodObject<{
     kind: z.ZodLiteral<"ticket_open">;
     categoryId: z.ZodString;
+}, z.core.$strip>, z.ZodObject<{
+    kind: z.ZodLiteral<"form">;
+    title: z.ZodString;
+    questions: z.ZodArray<z.ZodObject<{
+        id: z.ZodString;
+        label: z.ZodString;
+        style: z.ZodDefault<z.ZodEnum<{
+            short: "short";
+            paragraph: "paragraph";
+        }>>;
+        required: z.ZodDefault<z.ZodBoolean>;
+        maxLength: z.ZodOptional<z.ZodNumber>;
+        placeholder: z.ZodOptional<z.ZodString>;
+    }, z.core.$strip>>;
+    channelId: z.ZodString;
+    confirmation: z.ZodOptional<z.ZodString>;
+    mentionRoleIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    maxPerDay: z.ZodOptional<z.ZodNumber>;
 }, z.core.$strip>], "kind">;
 declare const panelButtonSchema: z.ZodObject<{
     id: z.ZodString;
@@ -1456,6 +1528,24 @@ declare const panelButtonSchema: z.ZodObject<{
     }, z.core.$strip>, z.ZodObject<{
         kind: z.ZodLiteral<"ticket_open">;
         categoryId: z.ZodString;
+    }, z.core.$strip>, z.ZodObject<{
+        kind: z.ZodLiteral<"form">;
+        title: z.ZodString;
+        questions: z.ZodArray<z.ZodObject<{
+            id: z.ZodString;
+            label: z.ZodString;
+            style: z.ZodDefault<z.ZodEnum<{
+                short: "short";
+                paragraph: "paragraph";
+            }>>;
+            required: z.ZodDefault<z.ZodBoolean>;
+            maxLength: z.ZodOptional<z.ZodNumber>;
+            placeholder: z.ZodOptional<z.ZodString>;
+        }, z.core.$strip>>;
+        channelId: z.ZodString;
+        confirmation: z.ZodOptional<z.ZodString>;
+        mentionRoleIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
+        maxPerDay: z.ZodOptional<z.ZodNumber>;
     }, z.core.$strip>], "kind">;
 }, z.core.$strip>;
 declare const panelSelectOptionSchema: z.ZodObject<{
@@ -1509,6 +1599,24 @@ declare const panelSelectOptionSchema: z.ZodObject<{
     }, z.core.$strip>, z.ZodObject<{
         kind: z.ZodLiteral<"ticket_open">;
         categoryId: z.ZodString;
+    }, z.core.$strip>, z.ZodObject<{
+        kind: z.ZodLiteral<"form">;
+        title: z.ZodString;
+        questions: z.ZodArray<z.ZodObject<{
+            id: z.ZodString;
+            label: z.ZodString;
+            style: z.ZodDefault<z.ZodEnum<{
+                short: "short";
+                paragraph: "paragraph";
+            }>>;
+            required: z.ZodDefault<z.ZodBoolean>;
+            maxLength: z.ZodOptional<z.ZodNumber>;
+            placeholder: z.ZodOptional<z.ZodString>;
+        }, z.core.$strip>>;
+        channelId: z.ZodString;
+        confirmation: z.ZodOptional<z.ZodString>;
+        mentionRoleIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
+        maxPerDay: z.ZodOptional<z.ZodNumber>;
     }, z.core.$strip>], "kind">;
 }, z.core.$strip>;
 declare const panelSelectSchema: z.ZodObject<{
@@ -1567,6 +1675,24 @@ declare const panelSelectSchema: z.ZodObject<{
         }, z.core.$strip>, z.ZodObject<{
             kind: z.ZodLiteral<"ticket_open">;
             categoryId: z.ZodString;
+        }, z.core.$strip>, z.ZodObject<{
+            kind: z.ZodLiteral<"form">;
+            title: z.ZodString;
+            questions: z.ZodArray<z.ZodObject<{
+                id: z.ZodString;
+                label: z.ZodString;
+                style: z.ZodDefault<z.ZodEnum<{
+                    short: "short";
+                    paragraph: "paragraph";
+                }>>;
+                required: z.ZodDefault<z.ZodBoolean>;
+                maxLength: z.ZodOptional<z.ZodNumber>;
+                placeholder: z.ZodOptional<z.ZodString>;
+            }, z.core.$strip>>;
+            channelId: z.ZodString;
+            confirmation: z.ZodOptional<z.ZodString>;
+            mentionRoleIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
+            maxPerDay: z.ZodOptional<z.ZodNumber>;
         }, z.core.$strip>], "kind">;
     }, z.core.$strip>>;
 }, z.core.$strip>;
@@ -1627,6 +1753,24 @@ declare const panelComponentSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     }, z.core.$strip>, z.ZodObject<{
         kind: z.ZodLiteral<"ticket_open">;
         categoryId: z.ZodString;
+    }, z.core.$strip>, z.ZodObject<{
+        kind: z.ZodLiteral<"form">;
+        title: z.ZodString;
+        questions: z.ZodArray<z.ZodObject<{
+            id: z.ZodString;
+            label: z.ZodString;
+            style: z.ZodDefault<z.ZodEnum<{
+                short: "short";
+                paragraph: "paragraph";
+            }>>;
+            required: z.ZodDefault<z.ZodBoolean>;
+            maxLength: z.ZodOptional<z.ZodNumber>;
+            placeholder: z.ZodOptional<z.ZodString>;
+        }, z.core.$strip>>;
+        channelId: z.ZodString;
+        confirmation: z.ZodOptional<z.ZodString>;
+        mentionRoleIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
+        maxPerDay: z.ZodOptional<z.ZodNumber>;
     }, z.core.$strip>], "kind">;
 }, z.core.$strip>, z.ZodObject<{
     id: z.ZodString;
@@ -1684,6 +1828,24 @@ declare const panelComponentSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
         }, z.core.$strip>, z.ZodObject<{
             kind: z.ZodLiteral<"ticket_open">;
             categoryId: z.ZodString;
+        }, z.core.$strip>, z.ZodObject<{
+            kind: z.ZodLiteral<"form">;
+            title: z.ZodString;
+            questions: z.ZodArray<z.ZodObject<{
+                id: z.ZodString;
+                label: z.ZodString;
+                style: z.ZodDefault<z.ZodEnum<{
+                    short: "short";
+                    paragraph: "paragraph";
+                }>>;
+                required: z.ZodDefault<z.ZodBoolean>;
+                maxLength: z.ZodOptional<z.ZodNumber>;
+                placeholder: z.ZodOptional<z.ZodString>;
+            }, z.core.$strip>>;
+            channelId: z.ZodString;
+            confirmation: z.ZodOptional<z.ZodString>;
+            mentionRoleIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
+            maxPerDay: z.ZodOptional<z.ZodNumber>;
         }, z.core.$strip>], "kind">;
     }, z.core.$strip>>;
 }, z.core.$strip>], "type">;
@@ -1996,6 +2158,24 @@ declare const interactivePanelSchema: z.ZodObject<{
         }, z.core.$strip>, z.ZodObject<{
             kind: z.ZodLiteral<"ticket_open">;
             categoryId: z.ZodString;
+        }, z.core.$strip>, z.ZodObject<{
+            kind: z.ZodLiteral<"form">;
+            title: z.ZodString;
+            questions: z.ZodArray<z.ZodObject<{
+                id: z.ZodString;
+                label: z.ZodString;
+                style: z.ZodDefault<z.ZodEnum<{
+                    short: "short";
+                    paragraph: "paragraph";
+                }>>;
+                required: z.ZodDefault<z.ZodBoolean>;
+                maxLength: z.ZodOptional<z.ZodNumber>;
+                placeholder: z.ZodOptional<z.ZodString>;
+            }, z.core.$strip>>;
+            channelId: z.ZodString;
+            confirmation: z.ZodOptional<z.ZodString>;
+            mentionRoleIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
+            maxPerDay: z.ZodOptional<z.ZodNumber>;
         }, z.core.$strip>], "kind">;
     }, z.core.$strip>, z.ZodObject<{
         id: z.ZodString;
@@ -2053,6 +2233,24 @@ declare const interactivePanelSchema: z.ZodObject<{
             }, z.core.$strip>, z.ZodObject<{
                 kind: z.ZodLiteral<"ticket_open">;
                 categoryId: z.ZodString;
+            }, z.core.$strip>, z.ZodObject<{
+                kind: z.ZodLiteral<"form">;
+                title: z.ZodString;
+                questions: z.ZodArray<z.ZodObject<{
+                    id: z.ZodString;
+                    label: z.ZodString;
+                    style: z.ZodDefault<z.ZodEnum<{
+                        short: "short";
+                        paragraph: "paragraph";
+                    }>>;
+                    required: z.ZodDefault<z.ZodBoolean>;
+                    maxLength: z.ZodOptional<z.ZodNumber>;
+                    placeholder: z.ZodOptional<z.ZodString>;
+                }, z.core.$strip>>;
+                channelId: z.ZodString;
+                confirmation: z.ZodOptional<z.ZodString>;
+                mentionRoleIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                maxPerDay: z.ZodOptional<z.ZodNumber>;
             }, z.core.$strip>], "kind">;
         }, z.core.$strip>>;
     }, z.core.$strip>], "type">>;
@@ -2349,6 +2547,24 @@ declare const interactivePanelsConfigSchema: z.ZodObject<{
             }, z.core.$strip>, z.ZodObject<{
                 kind: z.ZodLiteral<"ticket_open">;
                 categoryId: z.ZodString;
+            }, z.core.$strip>, z.ZodObject<{
+                kind: z.ZodLiteral<"form">;
+                title: z.ZodString;
+                questions: z.ZodArray<z.ZodObject<{
+                    id: z.ZodString;
+                    label: z.ZodString;
+                    style: z.ZodDefault<z.ZodEnum<{
+                        short: "short";
+                        paragraph: "paragraph";
+                    }>>;
+                    required: z.ZodDefault<z.ZodBoolean>;
+                    maxLength: z.ZodOptional<z.ZodNumber>;
+                    placeholder: z.ZodOptional<z.ZodString>;
+                }, z.core.$strip>>;
+                channelId: z.ZodString;
+                confirmation: z.ZodOptional<z.ZodString>;
+                mentionRoleIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                maxPerDay: z.ZodOptional<z.ZodNumber>;
             }, z.core.$strip>], "kind">;
         }, z.core.$strip>, z.ZodObject<{
             id: z.ZodString;
@@ -2406,6 +2622,24 @@ declare const interactivePanelsConfigSchema: z.ZodObject<{
                 }, z.core.$strip>, z.ZodObject<{
                     kind: z.ZodLiteral<"ticket_open">;
                     categoryId: z.ZodString;
+                }, z.core.$strip>, z.ZodObject<{
+                    kind: z.ZodLiteral<"form">;
+                    title: z.ZodString;
+                    questions: z.ZodArray<z.ZodObject<{
+                        id: z.ZodString;
+                        label: z.ZodString;
+                        style: z.ZodDefault<z.ZodEnum<{
+                            short: "short";
+                            paragraph: "paragraph";
+                        }>>;
+                        required: z.ZodDefault<z.ZodBoolean>;
+                        maxLength: z.ZodOptional<z.ZodNumber>;
+                        placeholder: z.ZodOptional<z.ZodString>;
+                    }, z.core.$strip>>;
+                    channelId: z.ZodString;
+                    confirmation: z.ZodOptional<z.ZodString>;
+                    mentionRoleIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                    maxPerDay: z.ZodOptional<z.ZodNumber>;
                 }, z.core.$strip>], "kind">;
             }, z.core.$strip>>;
         }, z.core.$strip>], "type">>;
@@ -2414,10 +2648,12 @@ declare const interactivePanelsConfigSchema: z.ZodObject<{
 type PanelGate = z.infer<typeof panelGateSchema>;
 type TagLossDm = z.infer<typeof tagLossDmSchema>;
 type PanelAction = z.infer<typeof panelActionSchema>;
+type FormAction = z.infer<typeof formActionSchema>;
+type FormQuestion = z.infer<typeof formQuestionSchema>;
 type PanelButton = z.infer<typeof panelButtonSchema>;
 type PanelComponent = z.infer<typeof panelComponentSchema>;
 type PanelSelect = z.infer<typeof panelSelectSchema>;
 type InteractivePanel = z.infer<typeof interactivePanelSchema>;
 type InteractivePanelsConfig = z.infer<typeof interactivePanelsConfigSchema>;
 
-export { ACTION_SLOT_URL, type ActionRow, type AllowedMentions, type ComponentV2, type Container, ERROR_CODES, type Embed, type EmbedField, type Emoji, type InteractivePanel, type InteractivePanelsConfig, LIMITS, type Limits, type LinkButton, type MediaGallery, type MediaItem, type Message, type MessageComponent, PLACEHOLDERS, PLACEHOLDER_PATTERN, type PanelAction, type PanelButton, type PanelComponent, type PanelGate, type PanelSelect, type PlaceholderKey, ROLE_ACTION_REMOVE_MAX, type Section, type SendErrorCode, type SendMessageRequest, type SendMessageResponse, type Separator, type TagLossDm, type TextDisplay, type Thumbnail, type TimestampStyle, actionButtonSchema, actionRowSchema, actionSlotIds, allowedMentionsSchema, componentSchema, componentV2Schema, componentsV2TotalChars, containerSchema, containerSubComponentSchema, containsPlaceholder, countComponentsV2, countPanelAutomationComponents, countPanelAutomationRows, discordTimestamp, embedFieldSchema, embedSchema, embedTotalChars, emojiSchema, interactivePanelSchema, interactivePanelsConfigSchema, isComponentV2, linkButtonSchema, mediaGallerySchema, mediaItemSchema, messageSchema, panelActionSchema, panelButtonSchema, panelComponentSchema, panelGateSchema, panelSelectOptionSchema, panelSelectSchema, resolvePlaceholders, sectionSchema, selectMenuSchema, selectOptionSchema, sendErrorSchema, sendMessageRequestSchema, sendMessageResponseSchema, separatorSchema, snowflakeSchema, tagLossDmSchema, textDisplaySchema, thumbnailSchema, timePlaceholderValues, urlSchema, usernameSchema };
+export { ACTION_SLOT_URL, type ActionRow, type AllowedMentions, type ComponentV2, type Container, ERROR_CODES, type Embed, type EmbedField, type Emoji, FORM_LIMITS, type FormAction, type FormQuestion, type InteractivePanel, type InteractivePanelsConfig, LIMITS, type Limits, type LinkButton, type MediaGallery, type MediaItem, type Message, type MessageComponent, PLACEHOLDERS, PLACEHOLDER_PATTERN, type PanelAction, type PanelButton, type PanelComponent, type PanelGate, type PanelSelect, type PlaceholderKey, ROLE_ACTION_REMOVE_MAX, type Section, type SendErrorCode, type SendMessageRequest, type SendMessageResponse, type Separator, type TagLossDm, type TextDisplay, type Thumbnail, type TimestampStyle, actionButtonSchema, actionRowSchema, actionSlotIds, allowedMentionsSchema, componentSchema, componentV2Schema, componentsV2TotalChars, containerSchema, containerSubComponentSchema, containsPlaceholder, countComponentsV2, countPanelAutomationComponents, countPanelAutomationRows, discordTimestamp, embedFieldSchema, embedSchema, embedTotalChars, emojiSchema, formActionSchema, formQuestionSchema, interactivePanelSchema, interactivePanelsConfigSchema, isComponentV2, linkButtonSchema, mediaGallerySchema, mediaItemSchema, messageSchema, panelActionSchema, panelButtonSchema, panelComponentSchema, panelGateSchema, panelSelectOptionSchema, panelSelectSchema, resolvePlaceholders, sectionSchema, selectMenuSchema, selectOptionSchema, sendErrorSchema, sendMessageRequestSchema, sendMessageResponseSchema, separatorSchema, snowflakeSchema, tagLossDmSchema, textDisplaySchema, thumbnailSchema, timePlaceholderValues, urlSchema, usernameSchema };

@@ -317,3 +317,86 @@ describe('enviar por DM e troca de cargo (0.15.0)', () => {
     expect(panelActionSchema.safeParse({ kind: 'role', roleId: ROLE, removeRoleIds: ['abc'] }).success).toBe(false);
   });
 });
+
+// Formulário (0.16.0). Quebra se o painel conseguir salvar algo que o Discord recusa
+// ao abrir o modal (título ou rótulo > 45, mais de 5 campos, resposta > 4000) ou se
+// duas perguntas tiverem o mesmo id (as respostas se misturariam no envio).
+describe('formulário (0.16.0)', () => {
+  const CHANNEL = '323456789012345678';
+  const q = (id: string, extra: Record<string, unknown> = {}) => ({ id, label: `Pergunta ${id}`, ...extra });
+  const form = (extra: Record<string, unknown> = {}) => ({
+    kind: 'form',
+    title: 'Inscrição na staff',
+    questions: [q('nome')],
+    channelId: CHANNEL,
+    ...extra,
+  });
+
+  it('aceita o mínimo e preenche os padrões de cada pergunta', () => {
+    const parsed = panelActionSchema.parse(form());
+    expect(parsed).toMatchObject({
+      kind: 'form',
+      questions: [{ id: 'nome', style: 'short', required: true }],
+    });
+    expect(parsed).not.toHaveProperty('confirmation');
+    expect(parsed).not.toHaveProperty('maxPerDay');
+  });
+
+  it('aceita tudo preenchido nos limites do Discord', () => {
+    const full = form({
+      title: 't'.repeat(45),
+      questions: Array.from({ length: 5 }, (_, i) =>
+        q(`p${i}`, {
+          label: 'l'.repeat(45),
+          style: 'paragraph',
+          required: false,
+          maxLength: 4000,
+          placeholder: 'x'.repeat(100),
+        }),
+      ),
+      confirmation: 'Recebemos!',
+      mentionRoleIds: Array.from({ length: 5 }, (_, i) => `4${i}3456789012345678`),
+      maxPerDay: 50,
+    });
+    expect(panelActionSchema.safeParse(full).success).toBe(true);
+  });
+
+  it.each([
+    ['título com 46', form({ title: 't'.repeat(46) })],
+    ['título vazio', form({ title: '' })],
+    ['sem perguntas', form({ questions: [] })],
+    ['6 perguntas', form({ questions: Array.from({ length: 6 }, (_, i) => q(`p${i}`)) })],
+    ['rótulo com 46', form({ questions: [q('a', { label: 'l'.repeat(46) })] })],
+    ['resposta acima de 4000', form({ questions: [q('a', { maxLength: 4001 })] })],
+    ['resposta máxima zero', form({ questions: [q('a', { maxLength: 0 })] })],
+    ['exemplo com 101', form({ questions: [q('a', { placeholder: 'x'.repeat(101) })] })],
+    ['estilo desconhecido', form({ questions: [q('a', { style: 'select' })] })],
+    ['canal que não é id', form({ channelId: 'geral' })],
+    ['6 cargos a marcar', form({ mentionRoleIds: Array.from({ length: 6 }, (_, i) => `4${i}3456789012345678`) })],
+    ['limite por dia zero', form({ maxPerDay: 0 })],
+    ['limite por dia acima de 50', form({ maxPerDay: 51 })],
+    ['id de pergunta com espaço', form({ questions: [q('a b')] })],
+  ])('recusa: %s', (_, action) => {
+    expect(panelActionSchema.safeParse(action).success).toBe(false);
+  });
+
+  it('recusa duas perguntas com o mesmo id, apontando as perguntas', () => {
+    const r = panelActionSchema.safeParse(form({ questions: [q('a'), q('a', { label: 'Outra' })] }));
+    expect(r.success).toBe(false);
+    if (!r.success) expect(r.error.issues[0]?.path).toEqual(['questions']);
+  });
+
+  it('vale em botão e em opção de menu', () => {
+    expect(
+      interactivePanelSchema.safeParse({
+        id: 'p',
+        name: 'Formulários',
+        channelId: CHANNEL,
+        components: [
+          { id: 'b', type: 'button', label: 'Inscrever', action: form() },
+          { id: 's', type: 'select', options: [{ id: 'o', label: 'Denúncia', action: form() }] },
+        ],
+      }).success,
+    ).toBe(true);
+  });
+});

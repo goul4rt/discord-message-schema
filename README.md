@@ -106,6 +106,24 @@ comportamento é o de antes. Um bot antigo descarta os campos no parse (zod
 Fixtures (subpath `/fixtures`): `VALID_PANEL_ACTIONS` (formato até 0.14 e
 formato novo) e `INVALID_PANEL_ACTIONS`.
 
+## Ação de botão: formulário (v0.16.0)
+
+Ação nova `form` em `panelActionSchema` (vale em botão e em opção de menu): o
+clique abre um modal com até 5 perguntas e as respostas são postadas num canal
+do servidor. O bot não guarda as respostas, só posta.
+
+- `title` (1 a 45), `questions` (1 a 5; ids únicos, `[A-Za-z0-9_-]`, até 32),
+  `channelId` (snowflake), e opcionais `confirmation` (até 2000),
+  `mentionRoleIds` (até 5) e `maxPerDay` (1 a 50; ausente = 5).
+- Cada pergunta: `label` (1 a 45), `style` (`short` | `paragraph`, padrão
+  `short`), `required` (padrão `true`), `maxLength` (1 a 4000; ausente = 4000)
+  e `placeholder` (até 100). São os limites do Discord para o modal.
+- `FORM_LIMITS` exporta esses números para o painel e o bot.
+
+Compatibilidade: um bot ou painel com a 0.15 recusa a ação `form` no parse (o
+`kind` é desconhecido). Por isso o bot sobe antes do painel, e um painel que
+nunca salvou um formulário não muda nada.
+
 ## Versionamento
 
 Tags semver (`v0.1.0`, ...). Consumidores fixam a tag no install. Mudança de

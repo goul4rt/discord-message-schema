@@ -585,7 +585,8 @@ declare const EVENT_DROPS_INVALID: {
  * Ações de botão/menu de painel (contrato). Os repos consumidores passam
  * estas fixtures pelo `panelActionSchema` para detectar drift de versão:
  * o formato de antes da 0.15.0 continua válido, e os campos novos (`dm`,
- * `removeRoleIds`) são opcionais.
+ * `removeRoleIds`) são opcionais. A ação `form` é da 0.16.0: um consumidor
+ * mais antigo recusa a fixture dela (é assim que o drift aparece).
  */
 declare const VALID_PANEL_ACTIONS: readonly [{
     readonly name: "resposta em texto no servidor (formato até 0.14)";
@@ -633,6 +634,44 @@ declare const VALID_PANEL_ACTIONS: readonly [{
         readonly mode: "add";
         readonly removeRoleIds: readonly ["223456789012345678"];
     };
+}, {
+    readonly name: "formulário mínimo (0.16.0)";
+    readonly action: {
+        readonly kind: "form";
+        readonly title: "Denúncia";
+        readonly questions: readonly [{
+            readonly id: "oque";
+            readonly label: "O que aconteceu?";
+            readonly style: "paragraph";
+        }];
+        readonly channelId: "323456789012345678";
+    };
+}, {
+    readonly name: "formulário completo (0.16.0)";
+    readonly action: {
+        readonly kind: "form";
+        readonly title: "Inscrição na staff";
+        readonly questions: readonly [{
+            readonly id: "nome";
+            readonly label: "Como quer ser chamado?";
+            readonly maxLength: 80;
+            readonly placeholder: "Ana";
+        }, {
+            readonly id: "idade";
+            readonly label: "Idade";
+            readonly required: true;
+            readonly maxLength: 3;
+        }, {
+            readonly id: "porque";
+            readonly label: "Por que quer entrar?";
+            readonly style: "paragraph";
+            readonly required: false;
+        }];
+        readonly channelId: "323456789012345678";
+        readonly confirmation: "Recebemos sua inscrição. Responderemos em até 3 dias.";
+        readonly mentionRoleIds: readonly ["423456789012345678"];
+        readonly maxPerDay: 2;
+    };
 }];
 declare const INVALID_PANEL_ACTIONS: readonly [{
     readonly name: "troca que tira o próprio cargo dado";
@@ -654,6 +693,42 @@ declare const INVALID_PANEL_ACTIONS: readonly [{
         readonly kind: "reply_text";
         readonly text: "oi";
         readonly dm: "sim";
+    };
+}, {
+    readonly name: "formulário com título acima de 45 caracteres";
+    readonly action: {
+        readonly kind: "form";
+        readonly title: "Formulário de inscrição para a equipe de moderação";
+        readonly questions: readonly [{
+            readonly id: "a";
+            readonly label: "Nome";
+        }];
+        readonly channelId: "323456789012345678";
+    };
+}, {
+    readonly name: "formulário com 6 perguntas";
+    readonly action: {
+        readonly kind: "form";
+        readonly title: "Longo";
+        readonly questions: {
+            id: string;
+            label: string;
+        }[];
+        readonly channelId: "323456789012345678";
+    };
+}, {
+    readonly name: "formulário com perguntas de mesmo id";
+    readonly action: {
+        readonly kind: "form";
+        readonly title: "Repetido";
+        readonly questions: readonly [{
+            readonly id: "a";
+            readonly label: "Nome";
+        }, {
+            readonly id: "a";
+            readonly label: "Idade";
+        }];
+        readonly channelId: "323456789012345678";
     };
 }];
 

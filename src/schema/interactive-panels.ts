@@ -112,12 +112,71 @@ export const ticketOpenActionSchema = z.object({
   categoryId: z.string().min(1).max(40),
 });
 
+/** Limites do formulário (0.16.0), os mesmos que o Discord impõe ao modal. */
+export const FORM_LIMITS = {
+  /** Campos por modal. */
+  QUESTIONS_MAX: 5,
+  /** Título do modal. */
+  TITLE_MAX: 45,
+  /** Rótulo de cada pergunta. */
+  LABEL_MAX: 45,
+  /** Texto de exemplo (placeholder) de cada pergunta. */
+  PLACEHOLDER_MAX: 100,
+  /** Tamanho máximo de uma resposta. */
+  ANSWER_MAX: 4000,
+  /** Cargos marcados no canal de destino a cada envio. */
+  MENTION_ROLES_MAX: 5,
+  /** Envios por pessoa por dia em cada formulário: padrão e teto configurável. */
+  PER_DAY_DEFAULT: 5,
+  PER_DAY_MAX: 50,
+} as const;
+
+/** Uma pergunta do modal: vira um campo de texto curto ou de parágrafo. */
+export const formQuestionSchema = z.object({
+  /** Id estável da pergunta (custom_id do campo no modal). */
+  id: z
+    .string()
+    .min(1)
+    .max(32)
+    .regex(/^[A-Za-z0-9_-]+$/),
+  label: z.string().min(1).max(FORM_LIMITS.LABEL_MAX),
+  style: z.enum(['short', 'paragraph']).default('short'),
+  required: z.boolean().default(true),
+  /** Ausente = o máximo do Discord (4000). */
+  maxLength: z.number().int().min(1).max(FORM_LIMITS.ANSWER_MAX).optional(),
+  placeholder: z.string().max(FORM_LIMITS.PLACEHOLDER_MAX).optional(),
+});
+
+/**
+ * Abre um formulário (modal) e posta as respostas num canal do servidor (0.16.0).
+ * O bot não guarda as respostas: só posta. Limite fixo de 1 envio a cada 60 s
+ * por pessoa e formulário, e `maxPerDay` por dia (ausente = 5).
+ */
+export const formActionSchema = z
+  .object({
+    kind: z.literal('form'),
+    title: z.string().min(1).max(FORM_LIMITS.TITLE_MAX),
+    questions: z.array(formQuestionSchema).min(1).max(FORM_LIMITS.QUESTIONS_MAX),
+    /** Canal (do mesmo servidor) que recebe as respostas. */
+    channelId: snowflakeSchema,
+    /** Resposta só para quem enviou. Ausente = texto padrão do bot. */
+    confirmation: z.string().max(2000).optional(),
+    /** Cargos marcados na mensagem das respostas. Ausente = ninguém é marcado. */
+    mentionRoleIds: z.array(snowflakeSchema).max(FORM_LIMITS.MENTION_ROLES_MAX).optional(),
+    maxPerDay: z.number().int().min(1).max(FORM_LIMITS.PER_DAY_MAX).optional(),
+  })
+  .refine((f) => new Set(f.questions.map((q) => q.id)).size === f.questions.length, {
+    message: 'duas perguntas com o mesmo id',
+    path: ['questions'],
+  });
+
 export const panelActionSchema = z.discriminatedUnion('kind', [
   replyTextActionSchema,
   roleActionSchema,
   savedMsgActionSchema,
   savedMessageActionSchema,
   ticketOpenActionSchema,
+  formActionSchema,
 ]);
 
 const BUTTON_STYLES = ['primary', 'secondary', 'success', 'danger'] as const;
@@ -296,6 +355,8 @@ export const interactivePanelsConfigSchema = z.object({
 export type PanelGate = z.infer<typeof panelGateSchema>;
 export type TagLossDm = z.infer<typeof tagLossDmSchema>;
 export type PanelAction = z.infer<typeof panelActionSchema>;
+export type FormAction = z.infer<typeof formActionSchema>;
+export type FormQuestion = z.infer<typeof formQuestionSchema>;
 export type PanelButton = z.infer<typeof panelButtonSchema>;
 export type PanelComponent = z.infer<typeof panelComponentSchema>;
 export type PanelSelect = z.infer<typeof panelSelectSchema>;
