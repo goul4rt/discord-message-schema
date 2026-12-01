@@ -36,29 +36,8 @@ export const VALID_PANEL_ACTIONS = [
     },
   },
   {
-    name: 'formulário mínimo (0.16.0)',
-    action: {
-      kind: 'form',
-      title: 'Denúncia',
-      questions: [{ id: 'oque', label: 'O que aconteceu?', style: 'paragraph' }],
-      channelId: '323456789012345678',
-    },
-  },
-  {
-    name: 'formulário completo (0.16.0)',
-    action: {
-      kind: 'form',
-      title: 'Inscrição na staff',
-      questions: [
-        { id: 'nome', label: 'Como quer ser chamado?', maxLength: 80, placeholder: 'Ana' },
-        { id: 'idade', label: 'Idade', required: true, maxLength: 3 },
-        { id: 'porque', label: 'Por que quer entrar?', style: 'paragraph', required: false },
-      ],
-      channelId: '323456789012345678',
-      confirmation: 'Recebemos sua inscrição. Responderemos em até 3 dias.',
-      mentionRoleIds: ['423456789012345678'],
-      maxPerDay: 2,
-    },
+    name: 'abrir formulário (0.16.0): só o id do formulário de settings.forms',
+    action: { kind: 'form', formId: 'staff' },
   },
 ] as const;
 
@@ -84,33 +63,11 @@ export const INVALID_PANEL_ACTIONS = [
     action: { kind: 'reply_text', text: 'oi', dm: 'sim' },
   },
   {
-    name: 'formulário com título acima de 45 caracteres',
-    action: {
-      kind: 'form',
-      title: 'Formulário de inscrição para a equipe de moderação',
-      questions: [{ id: 'a', label: 'Nome' }],
-      channelId: '323456789012345678',
-    },
+    name: 'abrir formulário sem o id',
+    action: { kind: 'form' },
   },
   {
-    name: 'formulário com 6 perguntas',
-    action: {
-      kind: 'form',
-      title: 'Longo',
-      questions: Array.from({ length: 6 }, (_, i) => ({ id: `p${i}`, label: `Pergunta ${i}` })),
-      channelId: '323456789012345678',
-    },
-  },
-  {
-    name: 'formulário com perguntas de mesmo id',
-    action: {
-      kind: 'form',
-      title: 'Repetido',
-      questions: [
-        { id: 'a', label: 'Nome' },
-        { id: 'a', label: 'Idade' },
-      ],
-      channelId: '323456789012345678',
-    },
+    name: 'abrir formulário com as perguntas embutidas (formato descartado da 0.16.0)',
+    action: { kind: 'form', title: 'Inscrição', questions: [{ id: 'a', label: 'Nome' }], channelId: '323456789012345678' },
   },
 ] as const;

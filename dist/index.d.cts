@@ -1368,59 +1368,13 @@ declare const panelGateSchema: z.ZodObject<{
 }, z.core.$strip>;
 /** Teto de cargos que uma ação de cargo tira ao dar (troca: dá A, tira B). */
 declare const ROLE_ACTION_REMOVE_MAX = 5;
-/** Limites do formulário (0.16.0), os mesmos que o Discord impõe ao modal. */
-declare const FORM_LIMITS: {
-    /** Campos por modal. */
-    readonly QUESTIONS_MAX: 5;
-    /** Título do modal. */
-    readonly TITLE_MAX: 45;
-    /** Rótulo de cada pergunta. */
-    readonly LABEL_MAX: 45;
-    /** Texto de exemplo (placeholder) de cada pergunta. */
-    readonly PLACEHOLDER_MAX: 100;
-    /** Tamanho máximo de uma resposta. */
-    readonly ANSWER_MAX: 4000;
-    /** Cargos marcados no canal de destino a cada envio. */
-    readonly MENTION_ROLES_MAX: 5;
-    /** Envios por pessoa por dia em cada formulário: padrão e teto configurável. */
-    readonly PER_DAY_DEFAULT: 5;
-    readonly PER_DAY_MAX: 50;
-};
-/** Uma pergunta do modal: vira um campo de texto curto ou de parágrafo. */
-declare const formQuestionSchema: z.ZodObject<{
-    id: z.ZodString;
-    label: z.ZodString;
-    style: z.ZodDefault<z.ZodEnum<{
-        short: "short";
-        paragraph: "paragraph";
-    }>>;
-    required: z.ZodDefault<z.ZodBoolean>;
-    maxLength: z.ZodOptional<z.ZodNumber>;
-    placeholder: z.ZodOptional<z.ZodString>;
-}, z.core.$strip>;
 /**
- * Abre um formulário (modal) e posta as respostas num canal do servidor (0.16.0).
- * O bot não guarda as respostas: só posta. Limite fixo de 1 envio a cada 60 s
- * por pessoa e formulário, e `maxPerDay` por dia (ausente = 5).
+ * Abre um formulário (0.16.0). O formulário é entidade própria em
+ * `settings.forms` (ver `schema/forms.ts`); o botão ou a opção só aponta para ele.
  */
 declare const formActionSchema: z.ZodObject<{
     kind: z.ZodLiteral<"form">;
-    title: z.ZodString;
-    questions: z.ZodArray<z.ZodObject<{
-        id: z.ZodString;
-        label: z.ZodString;
-        style: z.ZodDefault<z.ZodEnum<{
-            short: "short";
-            paragraph: "paragraph";
-        }>>;
-        required: z.ZodDefault<z.ZodBoolean>;
-        maxLength: z.ZodOptional<z.ZodNumber>;
-        placeholder: z.ZodOptional<z.ZodString>;
-    }, z.core.$strip>>;
-    channelId: z.ZodString;
-    confirmation: z.ZodOptional<z.ZodString>;
-    mentionRoleIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
-    maxPerDay: z.ZodOptional<z.ZodNumber>;
+    formId: z.ZodString;
 }, z.core.$strip>;
 declare const panelActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     kind: z.ZodLiteral<"reply_text">;
@@ -1454,22 +1408,7 @@ declare const panelActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     categoryId: z.ZodString;
 }, z.core.$strip>, z.ZodObject<{
     kind: z.ZodLiteral<"form">;
-    title: z.ZodString;
-    questions: z.ZodArray<z.ZodObject<{
-        id: z.ZodString;
-        label: z.ZodString;
-        style: z.ZodDefault<z.ZodEnum<{
-            short: "short";
-            paragraph: "paragraph";
-        }>>;
-        required: z.ZodDefault<z.ZodBoolean>;
-        maxLength: z.ZodOptional<z.ZodNumber>;
-        placeholder: z.ZodOptional<z.ZodString>;
-    }, z.core.$strip>>;
-    channelId: z.ZodString;
-    confirmation: z.ZodOptional<z.ZodString>;
-    mentionRoleIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
-    maxPerDay: z.ZodOptional<z.ZodNumber>;
+    formId: z.ZodString;
 }, z.core.$strip>], "kind">;
 declare const panelButtonSchema: z.ZodObject<{
     id: z.ZodString;
@@ -1530,22 +1469,7 @@ declare const panelButtonSchema: z.ZodObject<{
         categoryId: z.ZodString;
     }, z.core.$strip>, z.ZodObject<{
         kind: z.ZodLiteral<"form">;
-        title: z.ZodString;
-        questions: z.ZodArray<z.ZodObject<{
-            id: z.ZodString;
-            label: z.ZodString;
-            style: z.ZodDefault<z.ZodEnum<{
-                short: "short";
-                paragraph: "paragraph";
-            }>>;
-            required: z.ZodDefault<z.ZodBoolean>;
-            maxLength: z.ZodOptional<z.ZodNumber>;
-            placeholder: z.ZodOptional<z.ZodString>;
-        }, z.core.$strip>>;
-        channelId: z.ZodString;
-        confirmation: z.ZodOptional<z.ZodString>;
-        mentionRoleIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
-        maxPerDay: z.ZodOptional<z.ZodNumber>;
+        formId: z.ZodString;
     }, z.core.$strip>], "kind">;
 }, z.core.$strip>;
 declare const panelSelectOptionSchema: z.ZodObject<{
@@ -1601,22 +1525,7 @@ declare const panelSelectOptionSchema: z.ZodObject<{
         categoryId: z.ZodString;
     }, z.core.$strip>, z.ZodObject<{
         kind: z.ZodLiteral<"form">;
-        title: z.ZodString;
-        questions: z.ZodArray<z.ZodObject<{
-            id: z.ZodString;
-            label: z.ZodString;
-            style: z.ZodDefault<z.ZodEnum<{
-                short: "short";
-                paragraph: "paragraph";
-            }>>;
-            required: z.ZodDefault<z.ZodBoolean>;
-            maxLength: z.ZodOptional<z.ZodNumber>;
-            placeholder: z.ZodOptional<z.ZodString>;
-        }, z.core.$strip>>;
-        channelId: z.ZodString;
-        confirmation: z.ZodOptional<z.ZodString>;
-        mentionRoleIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
-        maxPerDay: z.ZodOptional<z.ZodNumber>;
+        formId: z.ZodString;
     }, z.core.$strip>], "kind">;
 }, z.core.$strip>;
 declare const panelSelectSchema: z.ZodObject<{
@@ -1677,22 +1586,7 @@ declare const panelSelectSchema: z.ZodObject<{
             categoryId: z.ZodString;
         }, z.core.$strip>, z.ZodObject<{
             kind: z.ZodLiteral<"form">;
-            title: z.ZodString;
-            questions: z.ZodArray<z.ZodObject<{
-                id: z.ZodString;
-                label: z.ZodString;
-                style: z.ZodDefault<z.ZodEnum<{
-                    short: "short";
-                    paragraph: "paragraph";
-                }>>;
-                required: z.ZodDefault<z.ZodBoolean>;
-                maxLength: z.ZodOptional<z.ZodNumber>;
-                placeholder: z.ZodOptional<z.ZodString>;
-            }, z.core.$strip>>;
-            channelId: z.ZodString;
-            confirmation: z.ZodOptional<z.ZodString>;
-            mentionRoleIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
-            maxPerDay: z.ZodOptional<z.ZodNumber>;
+            formId: z.ZodString;
         }, z.core.$strip>], "kind">;
     }, z.core.$strip>>;
 }, z.core.$strip>;
@@ -1755,22 +1649,7 @@ declare const panelComponentSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
         categoryId: z.ZodString;
     }, z.core.$strip>, z.ZodObject<{
         kind: z.ZodLiteral<"form">;
-        title: z.ZodString;
-        questions: z.ZodArray<z.ZodObject<{
-            id: z.ZodString;
-            label: z.ZodString;
-            style: z.ZodDefault<z.ZodEnum<{
-                short: "short";
-                paragraph: "paragraph";
-            }>>;
-            required: z.ZodDefault<z.ZodBoolean>;
-            maxLength: z.ZodOptional<z.ZodNumber>;
-            placeholder: z.ZodOptional<z.ZodString>;
-        }, z.core.$strip>>;
-        channelId: z.ZodString;
-        confirmation: z.ZodOptional<z.ZodString>;
-        mentionRoleIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
-        maxPerDay: z.ZodOptional<z.ZodNumber>;
+        formId: z.ZodString;
     }, z.core.$strip>], "kind">;
 }, z.core.$strip>, z.ZodObject<{
     id: z.ZodString;
@@ -1830,22 +1709,7 @@ declare const panelComponentSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
             categoryId: z.ZodString;
         }, z.core.$strip>, z.ZodObject<{
             kind: z.ZodLiteral<"form">;
-            title: z.ZodString;
-            questions: z.ZodArray<z.ZodObject<{
-                id: z.ZodString;
-                label: z.ZodString;
-                style: z.ZodDefault<z.ZodEnum<{
-                    short: "short";
-                    paragraph: "paragraph";
-                }>>;
-                required: z.ZodDefault<z.ZodBoolean>;
-                maxLength: z.ZodOptional<z.ZodNumber>;
-                placeholder: z.ZodOptional<z.ZodString>;
-            }, z.core.$strip>>;
-            channelId: z.ZodString;
-            confirmation: z.ZodOptional<z.ZodString>;
-            mentionRoleIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
-            maxPerDay: z.ZodOptional<z.ZodNumber>;
+            formId: z.ZodString;
         }, z.core.$strip>], "kind">;
     }, z.core.$strip>>;
 }, z.core.$strip>], "type">;
@@ -2160,22 +2024,7 @@ declare const interactivePanelSchema: z.ZodObject<{
             categoryId: z.ZodString;
         }, z.core.$strip>, z.ZodObject<{
             kind: z.ZodLiteral<"form">;
-            title: z.ZodString;
-            questions: z.ZodArray<z.ZodObject<{
-                id: z.ZodString;
-                label: z.ZodString;
-                style: z.ZodDefault<z.ZodEnum<{
-                    short: "short";
-                    paragraph: "paragraph";
-                }>>;
-                required: z.ZodDefault<z.ZodBoolean>;
-                maxLength: z.ZodOptional<z.ZodNumber>;
-                placeholder: z.ZodOptional<z.ZodString>;
-            }, z.core.$strip>>;
-            channelId: z.ZodString;
-            confirmation: z.ZodOptional<z.ZodString>;
-            mentionRoleIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
-            maxPerDay: z.ZodOptional<z.ZodNumber>;
+            formId: z.ZodString;
         }, z.core.$strip>], "kind">;
     }, z.core.$strip>, z.ZodObject<{
         id: z.ZodString;
@@ -2235,22 +2084,7 @@ declare const interactivePanelSchema: z.ZodObject<{
                 categoryId: z.ZodString;
             }, z.core.$strip>, z.ZodObject<{
                 kind: z.ZodLiteral<"form">;
-                title: z.ZodString;
-                questions: z.ZodArray<z.ZodObject<{
-                    id: z.ZodString;
-                    label: z.ZodString;
-                    style: z.ZodDefault<z.ZodEnum<{
-                        short: "short";
-                        paragraph: "paragraph";
-                    }>>;
-                    required: z.ZodDefault<z.ZodBoolean>;
-                    maxLength: z.ZodOptional<z.ZodNumber>;
-                    placeholder: z.ZodOptional<z.ZodString>;
-                }, z.core.$strip>>;
-                channelId: z.ZodString;
-                confirmation: z.ZodOptional<z.ZodString>;
-                mentionRoleIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
-                maxPerDay: z.ZodOptional<z.ZodNumber>;
+                formId: z.ZodString;
             }, z.core.$strip>], "kind">;
         }, z.core.$strip>>;
     }, z.core.$strip>], "type">>;
@@ -2549,22 +2383,7 @@ declare const interactivePanelsConfigSchema: z.ZodObject<{
                 categoryId: z.ZodString;
             }, z.core.$strip>, z.ZodObject<{
                 kind: z.ZodLiteral<"form">;
-                title: z.ZodString;
-                questions: z.ZodArray<z.ZodObject<{
-                    id: z.ZodString;
-                    label: z.ZodString;
-                    style: z.ZodDefault<z.ZodEnum<{
-                        short: "short";
-                        paragraph: "paragraph";
-                    }>>;
-                    required: z.ZodDefault<z.ZodBoolean>;
-                    maxLength: z.ZodOptional<z.ZodNumber>;
-                    placeholder: z.ZodOptional<z.ZodString>;
-                }, z.core.$strip>>;
-                channelId: z.ZodString;
-                confirmation: z.ZodOptional<z.ZodString>;
-                mentionRoleIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
-                maxPerDay: z.ZodOptional<z.ZodNumber>;
+                formId: z.ZodString;
             }, z.core.$strip>], "kind">;
         }, z.core.$strip>, z.ZodObject<{
             id: z.ZodString;
@@ -2624,22 +2443,7 @@ declare const interactivePanelsConfigSchema: z.ZodObject<{
                     categoryId: z.ZodString;
                 }, z.core.$strip>, z.ZodObject<{
                     kind: z.ZodLiteral<"form">;
-                    title: z.ZodString;
-                    questions: z.ZodArray<z.ZodObject<{
-                        id: z.ZodString;
-                        label: z.ZodString;
-                        style: z.ZodDefault<z.ZodEnum<{
-                            short: "short";
-                            paragraph: "paragraph";
-                        }>>;
-                        required: z.ZodDefault<z.ZodBoolean>;
-                        maxLength: z.ZodOptional<z.ZodNumber>;
-                        placeholder: z.ZodOptional<z.ZodString>;
-                    }, z.core.$strip>>;
-                    channelId: z.ZodString;
-                    confirmation: z.ZodOptional<z.ZodString>;
-                    mentionRoleIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
-                    maxPerDay: z.ZodOptional<z.ZodNumber>;
+                    formId: z.ZodString;
                 }, z.core.$strip>], "kind">;
             }, z.core.$strip>>;
         }, z.core.$strip>], "type">>;
@@ -2649,11 +2453,632 @@ type PanelGate = z.infer<typeof panelGateSchema>;
 type TagLossDm = z.infer<typeof tagLossDmSchema>;
 type PanelAction = z.infer<typeof panelActionSchema>;
 type FormAction = z.infer<typeof formActionSchema>;
-type FormQuestion = z.infer<typeof formQuestionSchema>;
 type PanelButton = z.infer<typeof panelButtonSchema>;
 type PanelComponent = z.infer<typeof panelComponentSchema>;
 type PanelSelect = z.infer<typeof panelSelectSchema>;
 type InteractivePanel = z.infer<typeof interactivePanelSchema>;
 type InteractivePanelsConfig = z.infer<typeof interactivePanelsConfigSchema>;
 
-export { ACTION_SLOT_URL, type ActionRow, type AllowedMentions, type ComponentV2, type Container, ERROR_CODES, type Embed, type EmbedField, type Emoji, FORM_LIMITS, type FormAction, type FormQuestion, type InteractivePanel, type InteractivePanelsConfig, LIMITS, type Limits, type LinkButton, type MediaGallery, type MediaItem, type Message, type MessageComponent, PLACEHOLDERS, PLACEHOLDER_PATTERN, type PanelAction, type PanelButton, type PanelComponent, type PanelGate, type PanelSelect, type PlaceholderKey, ROLE_ACTION_REMOVE_MAX, type Section, type SendErrorCode, type SendMessageRequest, type SendMessageResponse, type Separator, type TagLossDm, type TextDisplay, type Thumbnail, type TimestampStyle, actionButtonSchema, actionRowSchema, actionSlotIds, allowedMentionsSchema, componentSchema, componentV2Schema, componentsV2TotalChars, containerSchema, containerSubComponentSchema, containsPlaceholder, countComponentsV2, countPanelAutomationComponents, countPanelAutomationRows, discordTimestamp, embedFieldSchema, embedSchema, embedTotalChars, emojiSchema, formActionSchema, formQuestionSchema, interactivePanelSchema, interactivePanelsConfigSchema, isComponentV2, linkButtonSchema, mediaGallerySchema, mediaItemSchema, messageSchema, panelActionSchema, panelButtonSchema, panelComponentSchema, panelGateSchema, panelSelectOptionSchema, panelSelectSchema, resolvePlaceholders, sectionSchema, selectMenuSchema, selectOptionSchema, sendErrorSchema, sendMessageRequestSchema, sendMessageResponseSchema, separatorSchema, snowflakeSchema, tagLossDmSchema, textDisplaySchema, thumbnailSchema, timePlaceholderValues, urlSchema, usernameSchema };
+/**
+ * Formulários (0.16.0): entidade própria, reutilizável, guardada em
+ * `GuildConfig.settings.forms`. Um botão ou opção de menu só aponta para um
+ * formulário (`{ kind: 'form', formId }`, em interactive-panels). O bot monta o
+ * modal a partir daqui e posta as respostas no destino; as respostas nunca vão
+ * para o banco.
+ *
+ * Extensão (sem quebrar o contrato): os objetos não são `strict`, então um bot
+ * antigo ignora chaves novas. As fases seguintes entram como chaves opcionais
+ * (`review`, `onSubmit`, `onApprove`) e como novos tipos de `destination`.
+ */
+
+/** Limites do formulário, os mesmos que o Discord impõe ao modal (discord-api-types 0.38). */
+declare const FORM_LIMITS: {
+    /** Formulários por servidor. */
+    readonly FORMS_MAX: 25;
+    /** Componentes de topo do modal (campos + blocos de texto). */
+    readonly FIELDS_MAX: 5;
+    /** Nome interno do formulário (só no painel). */
+    readonly NAME_MAX: 100;
+    /** Título da janela (modal). */
+    readonly TITLE_MAX: 45;
+    /** Rótulo de cada campo (Label.label). */
+    readonly LABEL_MAX: 45;
+    /** Descrição embaixo do rótulo (Label.description). */
+    readonly DESCRIPTION_MAX: 100;
+    /** Texto de exemplo (placeholder) de texto e listas. */
+    readonly PLACEHOLDER_MAX: 100;
+    /** Tamanho máximo de uma resposta de texto. */
+    readonly ANSWER_MAX: 4000;
+    /** Bloco de texto de instrução dentro da janela. */
+    readonly TEXT_BLOCK_MAX: 1000;
+    /** Opções de uma lista (StringSelect). */
+    readonly SELECT_OPTIONS_MAX: 25;
+    /** Opções de escolha única (RadioGroup): de 2 a 10. */
+    readonly RADIO_OPTIONS_MIN: 2;
+    readonly RADIO_OPTIONS_MAX: 10;
+    /** Opções de caixas de seleção (CheckboxGroup). */
+    readonly CHECKBOX_OPTIONS_MAX: 10;
+    /** Texto, valor e descrição de cada opção. */
+    readonly OPTION_TEXT_MAX: 100;
+    /** Usuários, cargos ou canais escolhidos num seletor. */
+    readonly PICK_MAX: 25;
+    /** Arquivos num envio de arquivo. */
+    readonly FILES_MAX: 10;
+    /** Tipos de arquivo aceitos. */
+    readonly FILE_TYPES_MAX: 10;
+    /** Cargos marcados no destino. */
+    readonly MENTION_ROLES_MAX: 5;
+    /** Mensagem de confirmação para quem enviou. */
+    readonly CONFIRMATION_MAX: 2000;
+    /** Cargos exigidos para responder. */
+    readonly REQUIRED_ROLES_MAX: 10;
+    /** Envios por pessoa por dia: padrão e teto. */
+    readonly PER_DAY_DEFAULT: 5;
+    readonly PER_DAY_MAX: 50;
+    /** Envios do formulário inteiro (todo mundo somado) por minuto: padrão e teto. */
+    readonly FORM_PER_MINUTE_DEFAULT: 10;
+    readonly FORM_PER_MINUTE_MAX: 60;
+    /** Envios do formulário inteiro por dia: padrão e teto. */
+    readonly FORM_PER_DAY_DEFAULT: 200;
+    readonly FORM_PER_DAY_MAX: 2000;
+    /** Teto total de respostas (opcional). */
+    readonly TOTAL_MAX: 100000;
+};
+/** Id estável (custom_id do campo, chave no Redis): curto e sem separadores do bot. */
+declare const formIdSchema: z.ZodString;
+/** Uma opção de lista, escolha única ou caixas. `value` é estável; `label` pode mudar. */
+declare const formOptionSchema: z.ZodObject<{
+    value: z.ZodString;
+    label: z.ZodString;
+    description: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>;
+/** Texto curto ou parágrafo (TextInput). */
+declare const formTextFieldSchema: z.ZodObject<{
+    type: z.ZodLiteral<"text">;
+    style: z.ZodDefault<z.ZodEnum<{
+        short: "short";
+        paragraph: "paragraph";
+    }>>;
+    required: z.ZodDefault<z.ZodBoolean>;
+    minLength: z.ZodOptional<z.ZodNumber>;
+    maxLength: z.ZodOptional<z.ZodNumber>;
+    placeholder: z.ZodOptional<z.ZodString>;
+    id: z.ZodString;
+    label: z.ZodString;
+    description: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>;
+/** Lista de opções escritas pelo dono (StringSelect). */
+declare const formSelectFieldSchema: z.ZodObject<{
+    type: z.ZodLiteral<"select">;
+    options: z.ZodArray<z.ZodObject<{
+        value: z.ZodString;
+        label: z.ZodString;
+        description: z.ZodOptional<z.ZodString>;
+    }, z.core.$strip>>;
+    required: z.ZodDefault<z.ZodBoolean>;
+    minValues: z.ZodOptional<z.ZodNumber>;
+    maxValues: z.ZodOptional<z.ZodNumber>;
+    placeholder: z.ZodOptional<z.ZodString>;
+    id: z.ZodString;
+    label: z.ZodString;
+    description: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>;
+declare const formUserFieldSchema: z.ZodObject<{
+    type: z.ZodLiteral<"user">;
+    required: z.ZodDefault<z.ZodBoolean>;
+    minValues: z.ZodOptional<z.ZodNumber>;
+    maxValues: z.ZodOptional<z.ZodNumber>;
+    placeholder: z.ZodOptional<z.ZodString>;
+    id: z.ZodString;
+    label: z.ZodString;
+    description: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>;
+declare const formRoleFieldSchema: z.ZodObject<{
+    type: z.ZodLiteral<"role">;
+    required: z.ZodDefault<z.ZodBoolean>;
+    minValues: z.ZodOptional<z.ZodNumber>;
+    maxValues: z.ZodOptional<z.ZodNumber>;
+    placeholder: z.ZodOptional<z.ZodString>;
+    id: z.ZodString;
+    label: z.ZodString;
+    description: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>;
+declare const formMentionableFieldSchema: z.ZodObject<{
+    type: z.ZodLiteral<"mentionable">;
+    required: z.ZodDefault<z.ZodBoolean>;
+    minValues: z.ZodOptional<z.ZodNumber>;
+    maxValues: z.ZodOptional<z.ZodNumber>;
+    placeholder: z.ZodOptional<z.ZodString>;
+    id: z.ZodString;
+    label: z.ZodString;
+    description: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>;
+declare const formChannelFieldSchema: z.ZodObject<{
+    type: z.ZodLiteral<"channel">;
+    required: z.ZodDefault<z.ZodBoolean>;
+    minValues: z.ZodOptional<z.ZodNumber>;
+    maxValues: z.ZodOptional<z.ZodNumber>;
+    placeholder: z.ZodOptional<z.ZodString>;
+    channelTypes: z.ZodOptional<z.ZodArray<z.ZodNumber>>;
+    id: z.ZodString;
+    label: z.ZodString;
+    description: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>;
+/** Envio de arquivos (FileUpload). `fileTypes`: 'image' | 'video' | 'audio' | '.ext'. */
+declare const formFileFieldSchema: z.ZodObject<{
+    type: z.ZodLiteral<"file">;
+    required: z.ZodDefault<z.ZodBoolean>;
+    minFiles: z.ZodOptional<z.ZodNumber>;
+    maxFiles: z.ZodOptional<z.ZodNumber>;
+    fileTypes: z.ZodOptional<z.ZodArray<z.ZodUnion<readonly [z.ZodEnum<{
+        image: "image";
+        video: "video";
+        audio: "audio";
+    }>, z.ZodString]>>>;
+    id: z.ZodString;
+    label: z.ZodString;
+    description: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>;
+/** Escolha única (RadioGroup), 2 a 10 opções. */
+declare const formRadioFieldSchema: z.ZodObject<{
+    type: z.ZodLiteral<"radio">;
+    options: z.ZodArray<z.ZodObject<{
+        value: z.ZodString;
+        label: z.ZodString;
+        description: z.ZodOptional<z.ZodString>;
+    }, z.core.$strip>>;
+    required: z.ZodDefault<z.ZodBoolean>;
+    id: z.ZodString;
+    label: z.ZodString;
+    description: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>;
+/** Várias caixas (CheckboxGroup), até 10 opções. */
+declare const formCheckboxesFieldSchema: z.ZodObject<{
+    type: z.ZodLiteral<"checkboxes">;
+    options: z.ZodArray<z.ZodObject<{
+        value: z.ZodString;
+        label: z.ZodString;
+        description: z.ZodOptional<z.ZodString>;
+    }, z.core.$strip>>;
+    required: z.ZodDefault<z.ZodBoolean>;
+    minValues: z.ZodOptional<z.ZodNumber>;
+    maxValues: z.ZodOptional<z.ZodNumber>;
+    id: z.ZodString;
+    label: z.ZodString;
+    description: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>;
+/** Uma caixa só, sim ou não (Checkbox). Não tem "obrigatória" no Discord. */
+declare const formCheckboxFieldSchema: z.ZodObject<{
+    type: z.ZodLiteral<"checkbox">;
+    id: z.ZodString;
+    label: z.ZodString;
+    description: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>;
+/** Texto de instrução dentro da janela (TextDisplay no topo do modal); não é pergunta. */
+declare const formTextBlockSchema: z.ZodObject<{
+    id: z.ZodString;
+    type: z.ZodLiteral<"text_block">;
+    content: z.ZodString;
+}, z.core.$strip>;
+declare const formFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
+    type: z.ZodLiteral<"text">;
+    style: z.ZodDefault<z.ZodEnum<{
+        short: "short";
+        paragraph: "paragraph";
+    }>>;
+    required: z.ZodDefault<z.ZodBoolean>;
+    minLength: z.ZodOptional<z.ZodNumber>;
+    maxLength: z.ZodOptional<z.ZodNumber>;
+    placeholder: z.ZodOptional<z.ZodString>;
+    id: z.ZodString;
+    label: z.ZodString;
+    description: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>, z.ZodObject<{
+    type: z.ZodLiteral<"select">;
+    options: z.ZodArray<z.ZodObject<{
+        value: z.ZodString;
+        label: z.ZodString;
+        description: z.ZodOptional<z.ZodString>;
+    }, z.core.$strip>>;
+    required: z.ZodDefault<z.ZodBoolean>;
+    minValues: z.ZodOptional<z.ZodNumber>;
+    maxValues: z.ZodOptional<z.ZodNumber>;
+    placeholder: z.ZodOptional<z.ZodString>;
+    id: z.ZodString;
+    label: z.ZodString;
+    description: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>, z.ZodObject<{
+    type: z.ZodLiteral<"user">;
+    required: z.ZodDefault<z.ZodBoolean>;
+    minValues: z.ZodOptional<z.ZodNumber>;
+    maxValues: z.ZodOptional<z.ZodNumber>;
+    placeholder: z.ZodOptional<z.ZodString>;
+    id: z.ZodString;
+    label: z.ZodString;
+    description: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>, z.ZodObject<{
+    type: z.ZodLiteral<"role">;
+    required: z.ZodDefault<z.ZodBoolean>;
+    minValues: z.ZodOptional<z.ZodNumber>;
+    maxValues: z.ZodOptional<z.ZodNumber>;
+    placeholder: z.ZodOptional<z.ZodString>;
+    id: z.ZodString;
+    label: z.ZodString;
+    description: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>, z.ZodObject<{
+    type: z.ZodLiteral<"mentionable">;
+    required: z.ZodDefault<z.ZodBoolean>;
+    minValues: z.ZodOptional<z.ZodNumber>;
+    maxValues: z.ZodOptional<z.ZodNumber>;
+    placeholder: z.ZodOptional<z.ZodString>;
+    id: z.ZodString;
+    label: z.ZodString;
+    description: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>, z.ZodObject<{
+    type: z.ZodLiteral<"channel">;
+    required: z.ZodDefault<z.ZodBoolean>;
+    minValues: z.ZodOptional<z.ZodNumber>;
+    maxValues: z.ZodOptional<z.ZodNumber>;
+    placeholder: z.ZodOptional<z.ZodString>;
+    channelTypes: z.ZodOptional<z.ZodArray<z.ZodNumber>>;
+    id: z.ZodString;
+    label: z.ZodString;
+    description: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>, z.ZodObject<{
+    type: z.ZodLiteral<"file">;
+    required: z.ZodDefault<z.ZodBoolean>;
+    minFiles: z.ZodOptional<z.ZodNumber>;
+    maxFiles: z.ZodOptional<z.ZodNumber>;
+    fileTypes: z.ZodOptional<z.ZodArray<z.ZodUnion<readonly [z.ZodEnum<{
+        image: "image";
+        video: "video";
+        audio: "audio";
+    }>, z.ZodString]>>>;
+    id: z.ZodString;
+    label: z.ZodString;
+    description: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>, z.ZodObject<{
+    type: z.ZodLiteral<"radio">;
+    options: z.ZodArray<z.ZodObject<{
+        value: z.ZodString;
+        label: z.ZodString;
+        description: z.ZodOptional<z.ZodString>;
+    }, z.core.$strip>>;
+    required: z.ZodDefault<z.ZodBoolean>;
+    id: z.ZodString;
+    label: z.ZodString;
+    description: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>, z.ZodObject<{
+    type: z.ZodLiteral<"checkboxes">;
+    options: z.ZodArray<z.ZodObject<{
+        value: z.ZodString;
+        label: z.ZodString;
+        description: z.ZodOptional<z.ZodString>;
+    }, z.core.$strip>>;
+    required: z.ZodDefault<z.ZodBoolean>;
+    minValues: z.ZodOptional<z.ZodNumber>;
+    maxValues: z.ZodOptional<z.ZodNumber>;
+    id: z.ZodString;
+    label: z.ZodString;
+    description: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>, z.ZodObject<{
+    type: z.ZodLiteral<"checkbox">;
+    id: z.ZodString;
+    label: z.ZodString;
+    description: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>, z.ZodObject<{
+    id: z.ZodString;
+    type: z.ZodLiteral<"text_block">;
+    content: z.ZodString;
+}, z.core.$strip>], "type">;
+/** Tipos de campo que recebem resposta (todos menos o bloco de texto). */
+declare const FORM_INPUT_TYPES: readonly ["text", "select", "user", "role", "mentionable", "channel", "file", "radio", "checkboxes", "checkbox"];
+/**
+ * Para onde vão as respostas. União por tipo: só `channel` nesta versão; `forum`
+ * (um post por resposta) e `ticket` (abre ticket numa categoria) entram depois
+ * como novos membros, e um bot antigo recusa só o formulário que os usar.
+ */
+declare const formDestinationSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
+    type: z.ZodLiteral<"channel">;
+    channelId: z.ZodString;
+}, z.core.$strip>], "type">;
+declare const formLimitsSchema: z.ZodObject<{
+    perUserPerDay: z.ZodOptional<z.ZodNumber>;
+    perFormPerMinute: z.ZodOptional<z.ZodNumber>;
+    perFormPerDay: z.ZodOptional<z.ZodNumber>;
+}, z.core.$strip>;
+declare const formAvailabilitySchema: z.ZodObject<{
+    onePerUser: z.ZodOptional<z.ZodBoolean>;
+    opensAt: z.ZodOptional<z.ZodString>;
+    closesAt: z.ZodOptional<z.ZodString>;
+    maxResponses: z.ZodOptional<z.ZodNumber>;
+}, z.core.$strip>;
+declare const formSchema: z.ZodObject<{
+    id: z.ZodString;
+    name: z.ZodString;
+    title: z.ZodString;
+    enabled: z.ZodDefault<z.ZodBoolean>;
+    fields: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
+        type: z.ZodLiteral<"text">;
+        style: z.ZodDefault<z.ZodEnum<{
+            short: "short";
+            paragraph: "paragraph";
+        }>>;
+        required: z.ZodDefault<z.ZodBoolean>;
+        minLength: z.ZodOptional<z.ZodNumber>;
+        maxLength: z.ZodOptional<z.ZodNumber>;
+        placeholder: z.ZodOptional<z.ZodString>;
+        id: z.ZodString;
+        label: z.ZodString;
+        description: z.ZodOptional<z.ZodString>;
+    }, z.core.$strip>, z.ZodObject<{
+        type: z.ZodLiteral<"select">;
+        options: z.ZodArray<z.ZodObject<{
+            value: z.ZodString;
+            label: z.ZodString;
+            description: z.ZodOptional<z.ZodString>;
+        }, z.core.$strip>>;
+        required: z.ZodDefault<z.ZodBoolean>;
+        minValues: z.ZodOptional<z.ZodNumber>;
+        maxValues: z.ZodOptional<z.ZodNumber>;
+        placeholder: z.ZodOptional<z.ZodString>;
+        id: z.ZodString;
+        label: z.ZodString;
+        description: z.ZodOptional<z.ZodString>;
+    }, z.core.$strip>, z.ZodObject<{
+        type: z.ZodLiteral<"user">;
+        required: z.ZodDefault<z.ZodBoolean>;
+        minValues: z.ZodOptional<z.ZodNumber>;
+        maxValues: z.ZodOptional<z.ZodNumber>;
+        placeholder: z.ZodOptional<z.ZodString>;
+        id: z.ZodString;
+        label: z.ZodString;
+        description: z.ZodOptional<z.ZodString>;
+    }, z.core.$strip>, z.ZodObject<{
+        type: z.ZodLiteral<"role">;
+        required: z.ZodDefault<z.ZodBoolean>;
+        minValues: z.ZodOptional<z.ZodNumber>;
+        maxValues: z.ZodOptional<z.ZodNumber>;
+        placeholder: z.ZodOptional<z.ZodString>;
+        id: z.ZodString;
+        label: z.ZodString;
+        description: z.ZodOptional<z.ZodString>;
+    }, z.core.$strip>, z.ZodObject<{
+        type: z.ZodLiteral<"mentionable">;
+        required: z.ZodDefault<z.ZodBoolean>;
+        minValues: z.ZodOptional<z.ZodNumber>;
+        maxValues: z.ZodOptional<z.ZodNumber>;
+        placeholder: z.ZodOptional<z.ZodString>;
+        id: z.ZodString;
+        label: z.ZodString;
+        description: z.ZodOptional<z.ZodString>;
+    }, z.core.$strip>, z.ZodObject<{
+        type: z.ZodLiteral<"channel">;
+        required: z.ZodDefault<z.ZodBoolean>;
+        minValues: z.ZodOptional<z.ZodNumber>;
+        maxValues: z.ZodOptional<z.ZodNumber>;
+        placeholder: z.ZodOptional<z.ZodString>;
+        channelTypes: z.ZodOptional<z.ZodArray<z.ZodNumber>>;
+        id: z.ZodString;
+        label: z.ZodString;
+        description: z.ZodOptional<z.ZodString>;
+    }, z.core.$strip>, z.ZodObject<{
+        type: z.ZodLiteral<"file">;
+        required: z.ZodDefault<z.ZodBoolean>;
+        minFiles: z.ZodOptional<z.ZodNumber>;
+        maxFiles: z.ZodOptional<z.ZodNumber>;
+        fileTypes: z.ZodOptional<z.ZodArray<z.ZodUnion<readonly [z.ZodEnum<{
+            image: "image";
+            video: "video";
+            audio: "audio";
+        }>, z.ZodString]>>>;
+        id: z.ZodString;
+        label: z.ZodString;
+        description: z.ZodOptional<z.ZodString>;
+    }, z.core.$strip>, z.ZodObject<{
+        type: z.ZodLiteral<"radio">;
+        options: z.ZodArray<z.ZodObject<{
+            value: z.ZodString;
+            label: z.ZodString;
+            description: z.ZodOptional<z.ZodString>;
+        }, z.core.$strip>>;
+        required: z.ZodDefault<z.ZodBoolean>;
+        id: z.ZodString;
+        label: z.ZodString;
+        description: z.ZodOptional<z.ZodString>;
+    }, z.core.$strip>, z.ZodObject<{
+        type: z.ZodLiteral<"checkboxes">;
+        options: z.ZodArray<z.ZodObject<{
+            value: z.ZodString;
+            label: z.ZodString;
+            description: z.ZodOptional<z.ZodString>;
+        }, z.core.$strip>>;
+        required: z.ZodDefault<z.ZodBoolean>;
+        minValues: z.ZodOptional<z.ZodNumber>;
+        maxValues: z.ZodOptional<z.ZodNumber>;
+        id: z.ZodString;
+        label: z.ZodString;
+        description: z.ZodOptional<z.ZodString>;
+    }, z.core.$strip>, z.ZodObject<{
+        type: z.ZodLiteral<"checkbox">;
+        id: z.ZodString;
+        label: z.ZodString;
+        description: z.ZodOptional<z.ZodString>;
+    }, z.core.$strip>, z.ZodObject<{
+        id: z.ZodString;
+        type: z.ZodLiteral<"text_block">;
+        content: z.ZodString;
+    }, z.core.$strip>], "type">>;
+    destination: z.ZodDiscriminatedUnion<[z.ZodObject<{
+        type: z.ZodLiteral<"channel">;
+        channelId: z.ZodString;
+    }, z.core.$strip>], "type">;
+    mentionRoleIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    confirmation: z.ZodOptional<z.ZodString>;
+    limits: z.ZodOptional<z.ZodObject<{
+        perUserPerDay: z.ZodOptional<z.ZodNumber>;
+        perFormPerMinute: z.ZodOptional<z.ZodNumber>;
+        perFormPerDay: z.ZodOptional<z.ZodNumber>;
+    }, z.core.$strip>>;
+    availability: z.ZodOptional<z.ZodObject<{
+        onePerUser: z.ZodOptional<z.ZodBoolean>;
+        opensAt: z.ZodOptional<z.ZodString>;
+        closesAt: z.ZodOptional<z.ZodString>;
+        maxResponses: z.ZodOptional<z.ZodNumber>;
+    }, z.core.$strip>>;
+    access: z.ZodOptional<z.ZodObject<{
+        requiredRoleIds: z.ZodArray<z.ZodString>;
+    }, z.core.$strip>>;
+}, z.core.$strip>;
+/** `settings.forms`: lista de formulários do servidor. */
+declare const formsConfigSchema: z.ZodObject<{
+    version: z.ZodDefault<z.ZodLiteral<1>>;
+    items: z.ZodDefault<z.ZodArray<z.ZodObject<{
+        id: z.ZodString;
+        name: z.ZodString;
+        title: z.ZodString;
+        enabled: z.ZodDefault<z.ZodBoolean>;
+        fields: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
+            type: z.ZodLiteral<"text">;
+            style: z.ZodDefault<z.ZodEnum<{
+                short: "short";
+                paragraph: "paragraph";
+            }>>;
+            required: z.ZodDefault<z.ZodBoolean>;
+            minLength: z.ZodOptional<z.ZodNumber>;
+            maxLength: z.ZodOptional<z.ZodNumber>;
+            placeholder: z.ZodOptional<z.ZodString>;
+            id: z.ZodString;
+            label: z.ZodString;
+            description: z.ZodOptional<z.ZodString>;
+        }, z.core.$strip>, z.ZodObject<{
+            type: z.ZodLiteral<"select">;
+            options: z.ZodArray<z.ZodObject<{
+                value: z.ZodString;
+                label: z.ZodString;
+                description: z.ZodOptional<z.ZodString>;
+            }, z.core.$strip>>;
+            required: z.ZodDefault<z.ZodBoolean>;
+            minValues: z.ZodOptional<z.ZodNumber>;
+            maxValues: z.ZodOptional<z.ZodNumber>;
+            placeholder: z.ZodOptional<z.ZodString>;
+            id: z.ZodString;
+            label: z.ZodString;
+            description: z.ZodOptional<z.ZodString>;
+        }, z.core.$strip>, z.ZodObject<{
+            type: z.ZodLiteral<"user">;
+            required: z.ZodDefault<z.ZodBoolean>;
+            minValues: z.ZodOptional<z.ZodNumber>;
+            maxValues: z.ZodOptional<z.ZodNumber>;
+            placeholder: z.ZodOptional<z.ZodString>;
+            id: z.ZodString;
+            label: z.ZodString;
+            description: z.ZodOptional<z.ZodString>;
+        }, z.core.$strip>, z.ZodObject<{
+            type: z.ZodLiteral<"role">;
+            required: z.ZodDefault<z.ZodBoolean>;
+            minValues: z.ZodOptional<z.ZodNumber>;
+            maxValues: z.ZodOptional<z.ZodNumber>;
+            placeholder: z.ZodOptional<z.ZodString>;
+            id: z.ZodString;
+            label: z.ZodString;
+            description: z.ZodOptional<z.ZodString>;
+        }, z.core.$strip>, z.ZodObject<{
+            type: z.ZodLiteral<"mentionable">;
+            required: z.ZodDefault<z.ZodBoolean>;
+            minValues: z.ZodOptional<z.ZodNumber>;
+            maxValues: z.ZodOptional<z.ZodNumber>;
+            placeholder: z.ZodOptional<z.ZodString>;
+            id: z.ZodString;
+            label: z.ZodString;
+            description: z.ZodOptional<z.ZodString>;
+        }, z.core.$strip>, z.ZodObject<{
+            type: z.ZodLiteral<"channel">;
+            required: z.ZodDefault<z.ZodBoolean>;
+            minValues: z.ZodOptional<z.ZodNumber>;
+            maxValues: z.ZodOptional<z.ZodNumber>;
+            placeholder: z.ZodOptional<z.ZodString>;
+            channelTypes: z.ZodOptional<z.ZodArray<z.ZodNumber>>;
+            id: z.ZodString;
+            label: z.ZodString;
+            description: z.ZodOptional<z.ZodString>;
+        }, z.core.$strip>, z.ZodObject<{
+            type: z.ZodLiteral<"file">;
+            required: z.ZodDefault<z.ZodBoolean>;
+            minFiles: z.ZodOptional<z.ZodNumber>;
+            maxFiles: z.ZodOptional<z.ZodNumber>;
+            fileTypes: z.ZodOptional<z.ZodArray<z.ZodUnion<readonly [z.ZodEnum<{
+                image: "image";
+                video: "video";
+                audio: "audio";
+            }>, z.ZodString]>>>;
+            id: z.ZodString;
+            label: z.ZodString;
+            description: z.ZodOptional<z.ZodString>;
+        }, z.core.$strip>, z.ZodObject<{
+            type: z.ZodLiteral<"radio">;
+            options: z.ZodArray<z.ZodObject<{
+                value: z.ZodString;
+                label: z.ZodString;
+                description: z.ZodOptional<z.ZodString>;
+            }, z.core.$strip>>;
+            required: z.ZodDefault<z.ZodBoolean>;
+            id: z.ZodString;
+            label: z.ZodString;
+            description: z.ZodOptional<z.ZodString>;
+        }, z.core.$strip>, z.ZodObject<{
+            type: z.ZodLiteral<"checkboxes">;
+            options: z.ZodArray<z.ZodObject<{
+                value: z.ZodString;
+                label: z.ZodString;
+                description: z.ZodOptional<z.ZodString>;
+            }, z.core.$strip>>;
+            required: z.ZodDefault<z.ZodBoolean>;
+            minValues: z.ZodOptional<z.ZodNumber>;
+            maxValues: z.ZodOptional<z.ZodNumber>;
+            id: z.ZodString;
+            label: z.ZodString;
+            description: z.ZodOptional<z.ZodString>;
+        }, z.core.$strip>, z.ZodObject<{
+            type: z.ZodLiteral<"checkbox">;
+            id: z.ZodString;
+            label: z.ZodString;
+            description: z.ZodOptional<z.ZodString>;
+        }, z.core.$strip>, z.ZodObject<{
+            id: z.ZodString;
+            type: z.ZodLiteral<"text_block">;
+            content: z.ZodString;
+        }, z.core.$strip>], "type">>;
+        destination: z.ZodDiscriminatedUnion<[z.ZodObject<{
+            type: z.ZodLiteral<"channel">;
+            channelId: z.ZodString;
+        }, z.core.$strip>], "type">;
+        mentionRoleIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
+        confirmation: z.ZodOptional<z.ZodString>;
+        limits: z.ZodOptional<z.ZodObject<{
+            perUserPerDay: z.ZodOptional<z.ZodNumber>;
+            perFormPerMinute: z.ZodOptional<z.ZodNumber>;
+            perFormPerDay: z.ZodOptional<z.ZodNumber>;
+        }, z.core.$strip>>;
+        availability: z.ZodOptional<z.ZodObject<{
+            onePerUser: z.ZodOptional<z.ZodBoolean>;
+            opensAt: z.ZodOptional<z.ZodString>;
+            closesAt: z.ZodOptional<z.ZodString>;
+            maxResponses: z.ZodOptional<z.ZodNumber>;
+        }, z.core.$strip>>;
+        access: z.ZodOptional<z.ZodObject<{
+            requiredRoleIds: z.ZodArray<z.ZodString>;
+        }, z.core.$strip>>;
+    }, z.core.$strip>>>;
+}, z.core.$strip>;
+type FormField = z.infer<typeof formFieldSchema>;
+type FormFieldType = FormField['type'];
+type FormInputField = Exclude<FormField, {
+    type: 'text_block';
+}>;
+type FormOption = z.infer<typeof formOptionSchema>;
+type FormDestination = z.infer<typeof formDestinationSchema>;
+type Form = z.infer<typeof formSchema>;
+type FormsConfig = z.infer<typeof formsConfigSchema>;
+
+export { ACTION_SLOT_URL, type ActionRow, type AllowedMentions, type ComponentV2, type Container, ERROR_CODES, type Embed, type EmbedField, type Emoji, FORM_INPUT_TYPES, FORM_LIMITS, type Form, type FormAction, type FormDestination, type FormField, type FormFieldType, type FormInputField, type FormOption, type FormsConfig, type InteractivePanel, type InteractivePanelsConfig, LIMITS, type Limits, type LinkButton, type MediaGallery, type MediaItem, type Message, type MessageComponent, PLACEHOLDERS, PLACEHOLDER_PATTERN, type PanelAction, type PanelButton, type PanelComponent, type PanelGate, type PanelSelect, type PlaceholderKey, ROLE_ACTION_REMOVE_MAX, type Section, type SendErrorCode, type SendMessageRequest, type SendMessageResponse, type Separator, type TagLossDm, type TextDisplay, type Thumbnail, type TimestampStyle, actionButtonSchema, actionRowSchema, actionSlotIds, allowedMentionsSchema, componentSchema, componentV2Schema, componentsV2TotalChars, containerSchema, containerSubComponentSchema, containsPlaceholder, countComponentsV2, countPanelAutomationComponents, countPanelAutomationRows, discordTimestamp, embedFieldSchema, embedSchema, embedTotalChars, emojiSchema, formActionSchema, formAvailabilitySchema, formChannelFieldSchema, formCheckboxFieldSchema, formCheckboxesFieldSchema, formDestinationSchema, formFieldSchema, formFileFieldSchema, formIdSchema, formLimitsSchema, formMentionableFieldSchema, formOptionSchema, formRadioFieldSchema, formRoleFieldSchema, formSchema, formSelectFieldSchema, formTextBlockSchema, formTextFieldSchema, formUserFieldSchema, formsConfigSchema, interactivePanelSchema, interactivePanelsConfigSchema, isComponentV2, linkButtonSchema, mediaGallerySchema, mediaItemSchema, messageSchema, panelActionSchema, panelButtonSchema, panelComponentSchema, panelGateSchema, panelSelectOptionSchema, panelSelectSchema, resolvePlaceholders, sectionSchema, selectMenuSchema, selectOptionSchema, sendErrorSchema, sendMessageRequestSchema, sendMessageResponseSchema, separatorSchema, snowflakeSchema, tagLossDmSchema, textDisplaySchema, thumbnailSchema, timePlaceholderValues, urlSchema, usernameSchema };

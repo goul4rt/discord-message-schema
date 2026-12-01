@@ -23,9 +23,11 @@ __export(fixtures_exports, {
   EVENT_DROPS_HALLOWEEN_2026: () => EVENT_DROPS_HALLOWEEN_2026,
   EVENT_DROPS_HALLOWEEN_2026_PARSED: () => EVENT_DROPS_HALLOWEEN_2026_PARSED,
   EVENT_DROPS_INVALID: () => EVENT_DROPS_INVALID,
+  INVALID_FORMS: () => INVALID_FORMS,
   INVALID_MESSAGES: () => INVALID_MESSAGES,
   INVALID_PANEL_ACTIONS: () => INVALID_PANEL_ACTIONS,
   INVALID_SEND_REQUESTS: () => INVALID_SEND_REQUESTS,
+  VALID_FORMS: () => VALID_FORMS,
   VALID_MESSAGES: () => VALID_MESSAGES,
   VALID_PANEL_ACTIONS: () => VALID_PANEL_ACTIONS,
   VALID_SEND_REQUESTS: () => VALID_SEND_REQUESTS
@@ -971,29 +973,8 @@ var VALID_PANEL_ACTIONS = [
     }
   },
   {
-    name: "formul\xE1rio m\xEDnimo (0.16.0)",
-    action: {
-      kind: "form",
-      title: "Den\xFAncia",
-      questions: [{ id: "oque", label: "O que aconteceu?", style: "paragraph" }],
-      channelId: "323456789012345678"
-    }
-  },
-  {
-    name: "formul\xE1rio completo (0.16.0)",
-    action: {
-      kind: "form",
-      title: "Inscri\xE7\xE3o na staff",
-      questions: [
-        { id: "nome", label: "Como quer ser chamado?", maxLength: 80, placeholder: "Ana" },
-        { id: "idade", label: "Idade", required: true, maxLength: 3 },
-        { id: "porque", label: "Por que quer entrar?", style: "paragraph", required: false }
-      ],
-      channelId: "323456789012345678",
-      confirmation: "Recebemos sua inscri\xE7\xE3o. Responderemos em at\xE9 3 dias.",
-      mentionRoleIds: ["423456789012345678"],
-      maxPerDay: 2
-    }
+    name: "abrir formul\xE1rio (0.16.0): s\xF3 o id do formul\xE1rio de settings.forms",
+    action: { kind: "form", formId: "staff" }
   }
 ];
 var INVALID_PANEL_ACTIONS = [
@@ -1018,33 +999,72 @@ var INVALID_PANEL_ACTIONS = [
     action: { kind: "reply_text", text: "oi", dm: "sim" }
   },
   {
-    name: "formul\xE1rio com t\xEDtulo acima de 45 caracteres",
-    action: {
-      kind: "form",
-      title: "Formul\xE1rio de inscri\xE7\xE3o para a equipe de modera\xE7\xE3o",
-      questions: [{ id: "a", label: "Nome" }],
-      channelId: "323456789012345678"
+    name: "abrir formul\xE1rio sem o id",
+    action: { kind: "form" }
+  },
+  {
+    name: "abrir formul\xE1rio com as perguntas embutidas (formato descartado da 0.16.0)",
+    action: { kind: "form", title: "Inscri\xE7\xE3o", questions: [{ id: "a", label: "Nome" }], channelId: "323456789012345678" }
+  }
+];
+
+// src/fixtures/forms.ts
+var VALID_FORMS = [
+  {
+    name: "den\xFAncia m\xEDnima",
+    form: {
+      id: "denuncia",
+      name: "Den\xFAncias",
+      title: "Den\xFAncia",
+      fields: [{ id: "oque", type: "text", label: "O que aconteceu?", style: "paragraph" }],
+      destination: { type: "channel", channelId: "323456789012345678" }
     }
   },
   {
-    name: "formul\xE1rio com 6 perguntas",
-    action: {
-      kind: "form",
-      title: "Longo",
-      questions: Array.from({ length: 6 }, (_, i) => ({ id: `p${i}`, label: `Pergunta ${i}` })),
-      channelId: "323456789012345678"
-    }
-  },
-  {
-    name: "formul\xE1rio com perguntas de mesmo id",
-    action: {
-      kind: "form",
-      title: "Repetido",
-      questions: [
-        { id: "a", label: "Nome" },
-        { id: "a", label: "Idade" }
+    name: "inscri\xE7\xE3o com todos os tipos de campo",
+    form: {
+      id: "staff",
+      name: "Inscri\xE7\xE3o na staff",
+      title: "Inscri\xE7\xE3o na staff",
+      fields: [
+        { id: "aviso", type: "text_block", content: "Leia as regras antes de enviar." },
+        { id: "idade", type: "radio", label: "Faixa de idade", options: [
+          { value: "menor", label: "Menos de 16" },
+          { value: "maior", label: "16 ou mais" }
+        ] },
+        { id: "areas", type: "checkboxes", label: "\xC1reas", options: [
+          { value: "mod", label: "Modera\xE7\xE3o" },
+          { value: "eventos", label: "Eventos" }
+        ], minValues: 1 },
+        { id: "prova", type: "file", label: "Print", required: false, maxFiles: 3, fileTypes: ["image"] },
+        { id: "regras", type: "checkbox", label: "Li as regras" }
       ],
-      channelId: "323456789012345678"
+      destination: { type: "channel", channelId: "323456789012345678" },
+      mentionRoleIds: ["423456789012345678"],
+      confirmation: "Recebemos sua inscri\xE7\xE3o.",
+      limits: { perUserPerDay: 1 },
+      availability: { onePerUser: true, closesAt: "2026-12-31T23:59:00Z" },
+      access: { requiredRoleIds: ["523456789012345678"] }
+    }
+  }
+];
+var INVALID_FORMS = [
+  {
+    name: "t\xEDtulo acima de 45 caracteres",
+    form: { ...VALID_FORMS[0].form, title: "Formul\xE1rio de inscri\xE7\xE3o para a equipe de modera\xE7\xE3o" }
+  },
+  {
+    name: "6 componentes",
+    form: {
+      ...VALID_FORMS[0].form,
+      fields: Array.from({ length: 6 }, (_, i) => ({ id: `p${i}`, type: "text", label: `P${i}` }))
+    }
+  },
+  {
+    name: "escolha \xFAnica com 1 op\xE7\xE3o",
+    form: {
+      ...VALID_FORMS[0].form,
+      fields: [{ id: "r", type: "radio", label: "R", options: [{ value: "a", label: "A" }] }]
     }
   }
 ];
@@ -1053,9 +1073,11 @@ var INVALID_PANEL_ACTIONS = [
   EVENT_DROPS_HALLOWEEN_2026,
   EVENT_DROPS_HALLOWEEN_2026_PARSED,
   EVENT_DROPS_INVALID,
+  INVALID_FORMS,
   INVALID_MESSAGES,
   INVALID_PANEL_ACTIONS,
   INVALID_SEND_REQUESTS,
+  VALID_FORMS,
   VALID_MESSAGES,
   VALID_PANEL_ACTIONS,
   VALID_SEND_REQUESTS

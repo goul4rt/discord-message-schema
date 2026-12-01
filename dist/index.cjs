@@ -22,6 +22,7 @@ var index_exports = {};
 __export(index_exports, {
   ACTION_SLOT_URL: () => ACTION_SLOT_URL,
   ERROR_CODES: () => ERROR_CODES,
+  FORM_INPUT_TYPES: () => FORM_INPUT_TYPES,
   FORM_LIMITS: () => FORM_LIMITS,
   LIMITS: () => LIMITS,
   MECHANICS: () => MECHANICS,
@@ -52,7 +53,25 @@ __export(index_exports, {
   emojiSchema: () => emojiSchema,
   eventDropsConfigSchema: () => eventDropsConfigSchema,
   formActionSchema: () => formActionSchema,
-  formQuestionSchema: () => formQuestionSchema,
+  formAvailabilitySchema: () => formAvailabilitySchema,
+  formChannelFieldSchema: () => formChannelFieldSchema,
+  formCheckboxFieldSchema: () => formCheckboxFieldSchema,
+  formCheckboxesFieldSchema: () => formCheckboxesFieldSchema,
+  formDestinationSchema: () => formDestinationSchema,
+  formFieldSchema: () => formFieldSchema,
+  formFileFieldSchema: () => formFileFieldSchema,
+  formIdSchema: () => formIdSchema,
+  formLimitsSchema: () => formLimitsSchema,
+  formMentionableFieldSchema: () => formMentionableFieldSchema,
+  formOptionSchema: () => formOptionSchema,
+  formRadioFieldSchema: () => formRadioFieldSchema,
+  formRoleFieldSchema: () => formRoleFieldSchema,
+  formSchema: () => formSchema,
+  formSelectFieldSchema: () => formSelectFieldSchema,
+  formTextBlockSchema: () => formTextBlockSchema,
+  formTextFieldSchema: () => formTextFieldSchema,
+  formUserFieldSchema: () => formUserFieldSchema,
+  formsConfigSchema: () => formsConfigSchema,
   interactivePanelSchema: () => interactivePanelSchema,
   interactivePanelsConfigSchema: () => interactivePanelsConfigSchema,
   isComponentV2: () => isComponentV2,
@@ -630,127 +649,329 @@ var sendMessageResponseSchema = import_zod6.z.discriminatedUnion("ok", [
 ]);
 
 // src/schema/interactive-panels.ts
+var import_zod8 = require("zod");
+
+// src/schema/forms.ts
 var import_zod7 = require("zod");
-var tagLossDmSchema = import_zod7.z.discriminatedUnion("kind", [
-  import_zod7.z.object({ kind: import_zod7.z.literal("text"), text: import_zod7.z.string().min(1).max(2e3) }),
-  import_zod7.z.object({ kind: import_zod7.z.literal("saved_message"), savedMessageId: import_zod7.z.string().min(1) })
+var FORM_LIMITS = {
+  /** Formulários por servidor. */
+  FORMS_MAX: 25,
+  /** Componentes de topo do modal (campos + blocos de texto). */
+  FIELDS_MAX: 5,
+  /** Nome interno do formulário (só no painel). */
+  NAME_MAX: 100,
+  /** Título da janela (modal). */
+  TITLE_MAX: 45,
+  /** Rótulo de cada campo (Label.label). */
+  LABEL_MAX: 45,
+  /** Descrição embaixo do rótulo (Label.description). */
+  DESCRIPTION_MAX: 100,
+  /** Texto de exemplo (placeholder) de texto e listas. */
+  PLACEHOLDER_MAX: 100,
+  /** Tamanho máximo de uma resposta de texto. */
+  ANSWER_MAX: 4e3,
+  /** Bloco de texto de instrução dentro da janela. */
+  TEXT_BLOCK_MAX: 1e3,
+  /** Opções de uma lista (StringSelect). */
+  SELECT_OPTIONS_MAX: 25,
+  /** Opções de escolha única (RadioGroup): de 2 a 10. */
+  RADIO_OPTIONS_MIN: 2,
+  RADIO_OPTIONS_MAX: 10,
+  /** Opções de caixas de seleção (CheckboxGroup). */
+  CHECKBOX_OPTIONS_MAX: 10,
+  /** Texto, valor e descrição de cada opção. */
+  OPTION_TEXT_MAX: 100,
+  /** Usuários, cargos ou canais escolhidos num seletor. */
+  PICK_MAX: 25,
+  /** Arquivos num envio de arquivo. */
+  FILES_MAX: 10,
+  /** Tipos de arquivo aceitos. */
+  FILE_TYPES_MAX: 10,
+  /** Cargos marcados no destino. */
+  MENTION_ROLES_MAX: 5,
+  /** Mensagem de confirmação para quem enviou. */
+  CONFIRMATION_MAX: 2e3,
+  /** Cargos exigidos para responder. */
+  REQUIRED_ROLES_MAX: 10,
+  /** Envios por pessoa por dia: padrão e teto. */
+  PER_DAY_DEFAULT: 5,
+  PER_DAY_MAX: 50,
+  /** Envios do formulário inteiro (todo mundo somado) por minuto: padrão e teto. */
+  FORM_PER_MINUTE_DEFAULT: 10,
+  FORM_PER_MINUTE_MAX: 60,
+  /** Envios do formulário inteiro por dia: padrão e teto. */
+  FORM_PER_DAY_DEFAULT: 200,
+  FORM_PER_DAY_MAX: 2e3,
+  /** Teto total de respostas (opcional). */
+  TOTAL_MAX: 1e5
+};
+var formIdSchema = import_zod7.z.string().min(1).max(32).regex(/^[A-Za-z0-9_-]+$/);
+var label = import_zod7.z.string().min(1).max(FORM_LIMITS.LABEL_MAX);
+var description = import_zod7.z.string().max(FORM_LIMITS.DESCRIPTION_MAX).optional();
+var placeholder = import_zod7.z.string().max(FORM_LIMITS.PLACEHOLDER_MAX).optional();
+var formOptionSchema = import_zod7.z.object({
+  value: import_zod7.z.string().min(1).max(FORM_LIMITS.OPTION_TEXT_MAX),
+  label: import_zod7.z.string().min(1).max(FORM_LIMITS.OPTION_TEXT_MAX),
+  description: import_zod7.z.string().max(FORM_LIMITS.OPTION_TEXT_MAX).optional()
+});
+var base = { id: formIdSchema, label, description };
+var pickCount = import_zod7.z.number().int().min(0).max(FORM_LIMITS.PICK_MAX);
+var formTextFieldSchema = import_zod7.z.object({
+  ...base,
+  type: import_zod7.z.literal("text"),
+  style: import_zod7.z.enum(["short", "paragraph"]).default("short"),
+  required: import_zod7.z.boolean().default(true),
+  minLength: import_zod7.z.number().int().min(0).max(FORM_LIMITS.ANSWER_MAX).optional(),
+  /** Ausente = o máximo do Discord (4000). */
+  maxLength: import_zod7.z.number().int().min(1).max(FORM_LIMITS.ANSWER_MAX).optional(),
+  placeholder
+});
+var formSelectFieldSchema = import_zod7.z.object({
+  ...base,
+  type: import_zod7.z.literal("select"),
+  options: import_zod7.z.array(formOptionSchema).min(1).max(FORM_LIMITS.SELECT_OPTIONS_MAX),
+  required: import_zod7.z.boolean().default(true),
+  minValues: pickCount.optional(),
+  maxValues: pickCount.min(1).optional(),
+  placeholder
+});
+var pickerField = (type) => import_zod7.z.object({
+  ...base,
+  type: import_zod7.z.literal(type),
+  required: import_zod7.z.boolean().default(true),
+  minValues: pickCount.optional(),
+  maxValues: pickCount.min(1).optional(),
+  placeholder
+});
+var formUserFieldSchema = pickerField("user");
+var formRoleFieldSchema = pickerField("role");
+var formMentionableFieldSchema = pickerField("mentionable");
+var formChannelFieldSchema = import_zod7.z.object({
+  ...base,
+  type: import_zod7.z.literal("channel"),
+  required: import_zod7.z.boolean().default(true),
+  minValues: pickCount.optional(),
+  maxValues: pickCount.min(1).optional(),
+  placeholder,
+  /** Tipos de canal do Discord aceitos (ausente = todos). */
+  channelTypes: import_zod7.z.array(import_zod7.z.number().int().min(0).max(20)).max(10).optional()
+});
+var formFileFieldSchema = import_zod7.z.object({
+  ...base,
+  type: import_zod7.z.literal("file"),
+  required: import_zod7.z.boolean().default(true),
+  minFiles: import_zod7.z.number().int().min(0).max(FORM_LIMITS.FILES_MAX).optional(),
+  maxFiles: import_zod7.z.number().int().min(1).max(FORM_LIMITS.FILES_MAX).optional(),
+  fileTypes: import_zod7.z.array(import_zod7.z.union([import_zod7.z.enum(["image", "video", "audio"]), import_zod7.z.string().regex(/^\.[A-Za-z0-9]{1,10}$/)])).max(FORM_LIMITS.FILE_TYPES_MAX).optional()
+});
+var formRadioFieldSchema = import_zod7.z.object({
+  ...base,
+  type: import_zod7.z.literal("radio"),
+  options: import_zod7.z.array(formOptionSchema).min(FORM_LIMITS.RADIO_OPTIONS_MIN).max(FORM_LIMITS.RADIO_OPTIONS_MAX),
+  required: import_zod7.z.boolean().default(true)
+});
+var formCheckboxesFieldSchema = import_zod7.z.object({
+  ...base,
+  type: import_zod7.z.literal("checkboxes"),
+  options: import_zod7.z.array(formOptionSchema).min(1).max(FORM_LIMITS.CHECKBOX_OPTIONS_MAX),
+  required: import_zod7.z.boolean().default(true),
+  minValues: import_zod7.z.number().int().min(0).max(FORM_LIMITS.CHECKBOX_OPTIONS_MAX).optional(),
+  maxValues: import_zod7.z.number().int().min(1).max(FORM_LIMITS.CHECKBOX_OPTIONS_MAX).optional()
+});
+var formCheckboxFieldSchema = import_zod7.z.object({
+  ...base,
+  type: import_zod7.z.literal("checkbox")
+});
+var formTextBlockSchema = import_zod7.z.object({
+  id: formIdSchema,
+  type: import_zod7.z.literal("text_block"),
+  content: import_zod7.z.string().min(1).max(FORM_LIMITS.TEXT_BLOCK_MAX)
+});
+var formFieldSchema = import_zod7.z.discriminatedUnion("type", [
+  formTextFieldSchema,
+  formSelectFieldSchema,
+  formUserFieldSchema,
+  formRoleFieldSchema,
+  formMentionableFieldSchema,
+  formChannelFieldSchema,
+  formFileFieldSchema,
+  formRadioFieldSchema,
+  formCheckboxesFieldSchema,
+  formCheckboxFieldSchema,
+  formTextBlockSchema
+]).superRefine((f, ctx) => {
+  const issue = (message, path) => {
+    ctx.addIssue({ code: "custom", message, path: [path] });
+  };
+  if ("options" in f && new Set(f.options.map((o) => o.value)).size !== f.options.length) {
+    issue("duas op\xE7\xF5es com o mesmo valor", "options");
+  }
+  if (f.type === "text" && f.minLength !== void 0 && f.maxLength !== void 0 && f.minLength > f.maxLength) {
+    issue("m\xEDnimo maior que o m\xE1ximo", "minLength");
+  }
+  if ("minValues" in f || "maxValues" in f) {
+    const min = f.minValues;
+    const max = f.maxValues;
+    if (min !== void 0 && max !== void 0 && min > max) issue("m\xEDnimo maior que o m\xE1ximo", "minValues");
+    const count = "options" in f ? f.options.length : void 0;
+    if (count !== void 0 && max !== void 0 && max > count) issue("m\xE1ximo maior que o n\xFAmero de op\xE7\xF5es", "maxValues");
+    if (count !== void 0 && min !== void 0 && min > count) issue("m\xEDnimo maior que o n\xFAmero de op\xE7\xF5es", "minValues");
+  }
+  if (f.type === "file" && f.minFiles !== void 0 && f.maxFiles !== void 0 && f.minFiles > f.maxFiles) {
+    issue("m\xEDnimo maior que o m\xE1ximo", "minFiles");
+  }
+});
+var FORM_INPUT_TYPES = [
+  "text",
+  "select",
+  "user",
+  "role",
+  "mentionable",
+  "channel",
+  "file",
+  "radio",
+  "checkboxes",
+  "checkbox"
+];
+var formDestinationSchema = import_zod7.z.discriminatedUnion("type", [
+  import_zod7.z.object({ type: import_zod7.z.literal("channel"), channelId: snowflakeSchema })
 ]);
-var panelGateSchema = import_zod7.z.object({
-  allowedRoleIds: import_zod7.z.array(snowflakeSchema).default([]),
-  requireServerTag: import_zod7.z.boolean().optional(),
+var formLimitsSchema = import_zod7.z.object({
+  /** Envios por pessoa por dia (ausente = 5). Fixo: 1 envio a cada 60 s por pessoa. */
+  perUserPerDay: import_zod7.z.number().int().min(1).max(FORM_LIMITS.PER_DAY_MAX).optional(),
+  /** Envios do formulário inteiro por minuto (ausente = 10). */
+  perFormPerMinute: import_zod7.z.number().int().min(1).max(FORM_LIMITS.FORM_PER_MINUTE_MAX).optional(),
+  /** Envios do formulário inteiro por dia, UTC (ausente = 200). */
+  perFormPerDay: import_zod7.z.number().int().min(1).max(FORM_LIMITS.FORM_PER_DAY_MAX).optional()
+});
+var formAvailabilitySchema = import_zod7.z.object({
+  /** Cada pessoa responde uma vez só (conta no Redis com prazo longo). */
+  onePerUser: import_zod7.z.boolean().optional(),
+  /** Aberto a partir de / até (ISO 8601). */
+  opensAt: import_zod7.z.string().datetime({ offset: true }).optional(),
+  closesAt: import_zod7.z.string().datetime({ offset: true }).optional(),
+  /** Fecha sozinho ao chegar a N respostas. */
+  maxResponses: import_zod7.z.number().int().min(1).max(FORM_LIMITS.TOTAL_MAX).optional()
+}).refine((a) => !a.opensAt || !a.closesAt || Date.parse(a.opensAt) < Date.parse(a.closesAt), {
+  message: "fecha antes de abrir",
+  path: ["closesAt"]
+});
+var formSchema = import_zod7.z.object({
+  id: formIdSchema,
+  /** Nome interno, só no painel. */
+  name: import_zod7.z.string().min(1).max(FORM_LIMITS.NAME_MAX),
+  /** Título da janela no Discord. */
+  title: import_zod7.z.string().min(1).max(FORM_LIMITS.TITLE_MAX),
+  enabled: import_zod7.z.boolean().default(true),
+  fields: import_zod7.z.array(formFieldSchema).min(1).max(FORM_LIMITS.FIELDS_MAX),
+  destination: formDestinationSchema,
+  /** Cargos marcados no destino (no máximo 1 vez a cada 5 min por formulário). */
+  mentionRoleIds: import_zod7.z.array(snowflakeSchema).max(FORM_LIMITS.MENTION_ROLES_MAX).optional(),
+  /** Resposta só para quem enviou. Ausente = texto padrão do bot. */
+  confirmation: import_zod7.z.string().max(FORM_LIMITS.CONFIRMATION_MAX).optional(),
+  limits: formLimitsSchema.optional(),
+  availability: formAvailabilitySchema.optional(),
+  /** Quem pode responder: precisa de pelo menos um destes cargos (ausente = todos). */
+  access: import_zod7.z.object({ requiredRoleIds: import_zod7.z.array(snowflakeSchema).min(1).max(FORM_LIMITS.REQUIRED_ROLES_MAX) }).optional()
+}).superRefine((f, ctx) => {
+  if (new Set(f.fields.map((x) => x.id)).size !== f.fields.length) {
+    ctx.addIssue({ code: "custom", message: "dois campos com o mesmo id", path: ["fields"] });
+  }
+  if (!f.fields.some((x) => x.type !== "text_block")) {
+    ctx.addIssue({ code: "custom", message: "o formul\xE1rio precisa de pelo menos uma pergunta", path: ["fields"] });
+  }
+});
+var formsConfigSchema = import_zod7.z.object({
+  version: import_zod7.z.literal(1).default(1),
+  items: import_zod7.z.array(formSchema).max(FORM_LIMITS.FORMS_MAX).default([])
+}).refine((c) => new Set(c.items.map((f) => f.id)).size === c.items.length, {
+  message: "dois formul\xE1rios com o mesmo id",
+  path: ["items"]
+});
+
+// src/schema/interactive-panels.ts
+var tagLossDmSchema = import_zod8.z.discriminatedUnion("kind", [
+  import_zod8.z.object({ kind: import_zod8.z.literal("text"), text: import_zod8.z.string().min(1).max(2e3) }),
+  import_zod8.z.object({ kind: import_zod8.z.literal("saved_message"), savedMessageId: import_zod8.z.string().min(1) })
+]);
+var panelGateSchema = import_zod8.z.object({
+  allowedRoleIds: import_zod8.z.array(snowflakeSchema).default([]),
+  requireServerTag: import_zod8.z.boolean().optional(),
   /** DM opcional quando a pessoa tira a tag e perde o cargo da recompensa.
    *  Frequência travada pelo bot (não configurável por servidor). */
   tagLossDm: tagLossDmSchema.optional(),
-  denyMessage: import_zod7.z.string().max(2e3).optional()
+  denyMessage: import_zod8.z.string().max(2e3).optional()
 }).refine((g) => g.allowedRoleIds.length > 0 || g.requireServerTag === true, {
   message: "gate precisa de cargos permitidos ou da tag do servidor",
   path: ["allowedRoleIds"]
 });
-var replyTextActionSchema = import_zod7.z.object({
-  kind: import_zod7.z.literal("reply_text"),
-  text: import_zod7.z.string().min(1).max(2e3),
-  ephemeral: import_zod7.z.boolean().default(true),
+var replyTextActionSchema = import_zod8.z.object({
+  kind: import_zod8.z.literal("reply_text"),
+  text: import_zod8.z.string().min(1).max(2e3),
+  ephemeral: import_zod8.z.boolean().default(true),
   /**
    * Manda a resposta na DM de quem clicou, com o nome do servidor (0.15.0).
    * DM fechada, limite de DMs ou resposta com botões/menus com ação: o bot
    * responde só para quem clicou, no servidor, e diz por quê. Ausente = false.
    */
-  dm: import_zod7.z.boolean().optional()
+  dm: import_zod8.z.boolean().optional()
 });
 var ROLE_ACTION_REMOVE_MAX = 5;
-var roleActionSchema = import_zod7.z.object({
-  kind: import_zod7.z.literal("role"),
+var roleActionSchema = import_zod8.z.object({
+  kind: import_zod8.z.literal("role"),
   roleId: snowflakeSchema,
-  mode: import_zod7.z.enum(["toggle", "add", "remove"]).default("toggle"),
+  mode: import_zod8.z.enum(["toggle", "add", "remove"]).default("toggle"),
   /**
    * Só um por vez: ao dar este cargo, o bot tira os outros cargos das ações
    * `exclusive` do mesmo painel (ou da mesma resposta). Ex.: cores do nome.
    */
-  exclusive: import_zod7.z.boolean().optional(),
+  exclusive: import_zod8.z.boolean().optional(),
   /** Resposta ao dar o cargo; `{cargo}` vira o nome do cargo. Ausente = padrão do bot. */
-  messageOnAdd: import_zod7.z.string().max(2e3).optional(),
+  messageOnAdd: import_zod8.z.string().max(2e3).optional(),
   /** Resposta ao tirar o cargo; `{cargo}` vira o nome do cargo. */
-  messageOnRemove: import_zod7.z.string().max(2e3).optional(),
+  messageOnRemove: import_zod8.z.string().max(2e3).optional(),
   /**
    * Troca (0.15.0): cargos que o bot tira quando DÁ `roleId` (ex.: tira "não
    * verificado" ao dar "membro"). O bot dá primeiro e tira depois. `add` tira
    * mesmo se a pessoa já tinha o cargo; `toggle` tira só ao dar e não devolve
    * ao tirar; em `remove` não se aplica. Ausente = não tira nada.
    */
-  removeRoleIds: import_zod7.z.array(snowflakeSchema).max(ROLE_ACTION_REMOVE_MAX).optional()
+  removeRoleIds: import_zod8.z.array(snowflakeSchema).max(ROLE_ACTION_REMOVE_MAX).optional()
 }).refine((a) => !a.removeRoleIds?.includes(a.roleId), {
   message: "o cargo dado n\xE3o pode estar entre os cargos a tirar",
   path: ["removeRoleIds"]
 });
-var savedMsgActionSchema = import_zod7.z.object({
-  kind: import_zod7.z.literal("saved_msg"),
-  customResponseId: import_zod7.z.string().min(1),
-  ephemeral: import_zod7.z.boolean().default(true),
+var savedMsgActionSchema = import_zod8.z.object({
+  kind: import_zod8.z.literal("saved_msg"),
+  customResponseId: import_zod8.z.string().min(1),
+  ephemeral: import_zod8.z.boolean().default(true),
   /**
    * Manda a resposta na DM de quem clicou, com o nome do servidor (0.15.0).
    * DM fechada, limite de DMs ou resposta com botões/menus com ação: o bot
    * responde só para quem clicou, no servidor, e diz por quê. Ausente = false.
    */
-  dm: import_zod7.z.boolean().optional()
+  dm: import_zod8.z.boolean().optional()
 });
-var savedMessageActionSchema = import_zod7.z.object({
-  kind: import_zod7.z.literal("saved_message"),
-  savedMessageId: import_zod7.z.string().min(1),
-  ephemeral: import_zod7.z.boolean().default(true),
+var savedMessageActionSchema = import_zod8.z.object({
+  kind: import_zod8.z.literal("saved_message"),
+  savedMessageId: import_zod8.z.string().min(1),
+  ephemeral: import_zod8.z.boolean().default(true),
   /**
    * Manda a resposta na DM de quem clicou, com o nome do servidor (0.15.0).
    * DM fechada, limite de DMs ou resposta com botões/menus com ação: o bot
    * responde só para quem clicou, no servidor, e diz por quê. Ausente = false.
    */
-  dm: import_zod7.z.boolean().optional()
+  dm: import_zod8.z.boolean().optional()
 });
-var ticketOpenActionSchema = import_zod7.z.object({
-  kind: import_zod7.z.literal("ticket_open"),
-  categoryId: import_zod7.z.string().min(1).max(40)
+var ticketOpenActionSchema = import_zod8.z.object({
+  kind: import_zod8.z.literal("ticket_open"),
+  categoryId: import_zod8.z.string().min(1).max(40)
 });
-var FORM_LIMITS = {
-  /** Campos por modal. */
-  QUESTIONS_MAX: 5,
-  /** Título do modal. */
-  TITLE_MAX: 45,
-  /** Rótulo de cada pergunta. */
-  LABEL_MAX: 45,
-  /** Texto de exemplo (placeholder) de cada pergunta. */
-  PLACEHOLDER_MAX: 100,
-  /** Tamanho máximo de uma resposta. */
-  ANSWER_MAX: 4e3,
-  /** Cargos marcados no canal de destino a cada envio. */
-  MENTION_ROLES_MAX: 5,
-  /** Envios por pessoa por dia em cada formulário: padrão e teto configurável. */
-  PER_DAY_DEFAULT: 5,
-  PER_DAY_MAX: 50
-};
-var formQuestionSchema = import_zod7.z.object({
-  /** Id estável da pergunta (custom_id do campo no modal). */
-  id: import_zod7.z.string().min(1).max(32).regex(/^[A-Za-z0-9_-]+$/),
-  label: import_zod7.z.string().min(1).max(FORM_LIMITS.LABEL_MAX),
-  style: import_zod7.z.enum(["short", "paragraph"]).default("short"),
-  required: import_zod7.z.boolean().default(true),
-  /** Ausente = o máximo do Discord (4000). */
-  maxLength: import_zod7.z.number().int().min(1).max(FORM_LIMITS.ANSWER_MAX).optional(),
-  placeholder: import_zod7.z.string().max(FORM_LIMITS.PLACEHOLDER_MAX).optional()
+var formActionSchema = import_zod8.z.object({
+  kind: import_zod8.z.literal("form"),
+  formId: formIdSchema
 });
-var formActionSchema = import_zod7.z.object({
-  kind: import_zod7.z.literal("form"),
-  title: import_zod7.z.string().min(1).max(FORM_LIMITS.TITLE_MAX),
-  questions: import_zod7.z.array(formQuestionSchema).min(1).max(FORM_LIMITS.QUESTIONS_MAX),
-  /** Canal (do mesmo servidor) que recebe as respostas. */
-  channelId: snowflakeSchema,
-  /** Resposta só para quem enviou. Ausente = texto padrão do bot. */
-  confirmation: import_zod7.z.string().max(2e3).optional(),
-  /** Cargos marcados na mensagem das respostas. Ausente = ninguém é marcado. */
-  mentionRoleIds: import_zod7.z.array(snowflakeSchema).max(FORM_LIMITS.MENTION_ROLES_MAX).optional(),
-  maxPerDay: import_zod7.z.number().int().min(1).max(FORM_LIMITS.PER_DAY_MAX).optional()
-}).refine((f) => new Set(f.questions.map((q) => q.id)).size === f.questions.length, {
-  message: "duas perguntas com o mesmo id",
-  path: ["questions"]
-});
-var panelActionSchema = import_zod7.z.discriminatedUnion("kind", [
+var panelActionSchema = import_zod8.z.discriminatedUnion("kind", [
   replyTextActionSchema,
   roleActionSchema,
   savedMsgActionSchema,
@@ -759,37 +980,37 @@ var panelActionSchema = import_zod7.z.discriminatedUnion("kind", [
   formActionSchema
 ]);
 var BUTTON_STYLES = ["primary", "secondary", "success", "danger"];
-var panelButtonSchema = import_zod7.z.object({
-  id: import_zod7.z.string().min(1),
-  type: import_zod7.z.literal("button"),
-  label: import_zod7.z.string().min(1).max(80),
+var panelButtonSchema = import_zod8.z.object({
+  id: import_zod8.z.string().min(1),
+  type: import_zod8.z.literal("button"),
+  label: import_zod8.z.string().min(1).max(80),
   emoji: emojiSchema.optional(),
-  style: import_zod7.z.enum(BUTTON_STYLES).default("secondary"),
+  style: import_zod8.z.enum(BUTTON_STYLES).default("secondary"),
   gate: panelGateSchema.optional(),
   action: panelActionSchema
 });
-var panelSelectOptionSchema = import_zod7.z.object({
-  id: import_zod7.z.string().min(1),
-  label: import_zod7.z.string().min(1).max(100),
-  description: import_zod7.z.string().max(100).optional(),
+var panelSelectOptionSchema = import_zod8.z.object({
+  id: import_zod8.z.string().min(1),
+  label: import_zod8.z.string().min(1).max(100),
+  description: import_zod8.z.string().max(100).optional(),
   emoji: emojiSchema.optional(),
   gate: panelGateSchema.optional(),
   action: panelActionSchema
 });
-var panelSelectSchema = import_zod7.z.object({
-  id: import_zod7.z.string().min(1),
-  type: import_zod7.z.literal("select"),
-  placeholder: import_zod7.z.string().max(150).optional(),
+var panelSelectSchema = import_zod8.z.object({
+  id: import_zod8.z.string().min(1),
+  type: import_zod8.z.literal("select"),
+  placeholder: import_zod8.z.string().max(150).optional(),
   /**
    * Volta o menu ao placeholder depois de cada escolha. Sem isso o Discord
    * continua mostrando a opção escolhida e escolher a mesma de novo não manda
    * nada (num menu de cargo liga/desliga, não dá para tirar o cargo).
    * Ausente = true: o bot limpa por padrão; `false` mantém a escolha visível.
    */
-  clearAfterUse: import_zod7.z.boolean().optional(),
-  options: import_zod7.z.array(panelSelectOptionSchema).min(1).max(25)
+  clearAfterUse: import_zod8.z.boolean().optional(),
+  options: import_zod8.z.array(panelSelectOptionSchema).min(1).max(25)
 });
-var panelComponentSchema = import_zod7.z.discriminatedUnion("type", [
+var panelComponentSchema = import_zod8.z.discriminatedUnion("type", [
   panelButtonSchema,
   panelSelectSchema
 ]);
@@ -823,24 +1044,24 @@ function actionSlotIds(tree) {
   tree.forEach(visit);
   return ids;
 }
-var interactivePanelSchema = import_zod7.z.object({
-  id: import_zod7.z.string().min(1),
-  name: import_zod7.z.string().min(1).max(100),
-  enabled: import_zod7.z.boolean().default(true),
+var interactivePanelSchema = import_zod8.z.object({
+  id: import_zod8.z.string().min(1),
+  name: import_zod8.z.string().min(1).max(100),
+  enabled: import_zod8.z.boolean().default(true),
   /** Ausente = painel que só aparece dentro de outra resposta (ação
    *  `saved_message` apontando para o id dele); nunca foi publicado. */
   channelId: snowflakeSchema.optional(),
   messageId: snowflakeSchema.optional(),
-  content: import_zod7.z.string().max(2e3).optional(),
+  content: import_zod8.z.string().max(2e3).optional(),
   /** Legado (até 0.9): um embed só. Painéis novos gravam `embeds`; o bot
    *  posta `embeds ?? [embed]`. */
   embed: embedSchema.optional(),
-  embeds: import_zod7.z.array(embedSchema).min(1).max(LIMITS.EMBEDS_MAX).optional(),
+  embeds: import_zod8.z.array(embedSchema).min(1).max(LIMITS.EMBEDS_MAX).optional(),
   /** Corpo em Components V2 (flag 1<<15 derivada pelo bot no deploy — a
    *  flag NÃO é persistida). Exclusivo com `embed`/`content`: o Discord não
    *  aceita content/embeds numa mensagem com a flag V2. */
-  componentsV2: import_zod7.z.array(componentV2Schema).min(1).max(LIMITS.V2_COMPONENTS_MAX).optional(),
-  components: import_zod7.z.array(panelComponentSchema).min(1).max(40)
+  componentsV2: import_zod8.z.array(componentV2Schema).min(1).max(LIMITS.V2_COMPONENTS_MAX).optional(),
+  components: import_zod8.z.array(panelComponentSchema).min(1).max(40)
 }).superRefine((panel, ctx) => {
   if (panel.embeds) {
     if (panel.embed) {
@@ -891,64 +1112,64 @@ var interactivePanelSchema = import_zod7.z.object({
     });
   }
 });
-var interactivePanelsConfigSchema = import_zod7.z.object({
-  enabled: import_zod7.z.boolean().default(false),
-  panels: import_zod7.z.array(interactivePanelSchema).default([])
+var interactivePanelsConfigSchema = import_zod8.z.object({
+  enabled: import_zod8.z.boolean().default(false),
+  panels: import_zod8.z.array(interactivePanelSchema).default([])
 });
 
 // src/schema/event-drops.ts
-var import_zod8 = require("zod");
+var import_zod9 = require("zod");
 var MECHANICS = ["botao_sorteio", "escolha", "escolha_fixa", "digitar", "quiz"];
 var OUTCOMES = ["candy", "trick", "empty"];
 var RARITIES = ["comum", "incomum", "raro"];
-var snowflake = import_zod8.z.string().regex(/^\d{17,20}$/);
-var dropOptionSchema = import_zod8.z.object({
-  key: import_zod8.z.string().min(1).max(50),
+var snowflake = import_zod9.z.string().regex(/^\d{17,20}$/);
+var dropOptionSchema = import_zod9.z.object({
+  key: import_zod9.z.string().min(1).max(50),
   // vira sufixo de customId: só [a-z0-9-]
-  label: import_zod8.z.string().min(1).max(80),
-  emoji: import_zod8.z.string().optional(),
-  outcome: import_zod8.z.enum(OUTCOMES).optional()
+  label: import_zod9.z.string().min(1).max(80),
+  emoji: import_zod9.z.string().optional(),
+  outcome: import_zod9.z.enum(OUTCOMES).optional()
   // escolha_fixa: obrigatório; escolha: ignorado
 });
-var dropSchema = import_zod8.z.object({
-  key: import_zod8.z.string().regex(/^[a-z0-9-]+$/).max(50),
-  mechanic: import_zod8.z.enum(MECHANICS),
-  rarity: import_zod8.z.enum(RARITIES).default("comum"),
-  embed: import_zod8.z.object({
-    title: import_zod8.z.string().max(256),
-    description: import_zod8.z.string().max(2e3),
-    image: import_zod8.z.string().url().optional(),
-    color: import_zod8.z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
-    footer: import_zod8.z.string().max(200).optional()
+var dropSchema = import_zod9.z.object({
+  key: import_zod9.z.string().regex(/^[a-z0-9-]+$/).max(50),
+  mechanic: import_zod9.z.enum(MECHANICS),
+  rarity: import_zod9.z.enum(RARITIES).default("comum"),
+  embed: import_zod9.z.object({
+    title: import_zod9.z.string().max(256),
+    description: import_zod9.z.string().max(2e3),
+    image: import_zod9.z.string().url().optional(),
+    color: import_zod9.z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+    footer: import_zod9.z.string().max(200).optional()
   }),
-  duration_seconds: import_zod8.z.number().int().min(15).max(3600).default(120),
-  slots: import_zod8.z.number().int().min(1).max(100).default(5),
+  duration_seconds: import_zod9.z.number().int().min(15).max(3600).default(120),
+  slots: import_zod9.z.number().int().min(1).max(100).default(5),
   // vencedores (candy) até fechar
-  trick_chance: import_zod8.z.number().min(0).max(1).optional(),
+  trick_chance: import_zod9.z.number().min(0).max(1).optional(),
   // override do evento
-  empty_chance: import_zod8.z.number().min(0).max(1).default(0),
-  points: import_zod8.z.object({ first: import_zod8.z.number().int(), repeat: import_zod8.z.number().int() }).partial().optional(),
-  in_activity: import_zod8.z.boolean().default(true),
+  empty_chance: import_zod9.z.number().min(0).max(1).default(0),
+  points: import_zod9.z.object({ first: import_zod9.z.number().int(), repeat: import_zod9.z.number().int() }).partial().optional(),
+  in_activity: import_zod9.z.boolean().default(true),
   // false = só horário fixo ou manual
-  max_per_day: import_zod8.z.number().int().min(1).optional(),
+  max_per_day: import_zod9.z.number().int().min(1).optional(),
   // abóbora gigante 1/dia
-  button_label: import_zod8.z.string().max(80).optional(),
+  button_label: import_zod9.z.string().max(80).optional(),
   // botao_sorteio
-  options: import_zod8.z.array(dropOptionSchema).min(2).max(25).optional(),
+  options: import_zod9.z.array(dropOptionSchema).min(2).max(25).optional(),
   // escolha | escolha_fixa | quiz
-  distribution: import_zod8.z.object({
-    candy: import_zod8.z.number().int().min(0),
-    trick: import_zod8.z.number().int().min(0),
-    empty: import_zod8.z.number().int().min(0)
+  distribution: import_zod9.z.object({
+    candy: import_zod9.z.number().int().min(0),
+    trick: import_zod9.z.number().int().min(0),
+    empty: import_zod9.z.number().int().min(0)
   }).optional(),
   // escolha: sorteado no spawn; soma == options.length
-  answers: import_zod8.z.array(import_zod8.z.string().min(1)).min(1).optional(),
+  answers: import_zod9.z.array(import_zod9.z.string().min(1)).min(1).optional(),
   // digitar | quiz (texto aceito, case/acento-insensível)
-  messages: import_zod8.z.object({
-    candy: import_zod8.z.string().max(1e3).optional(),
-    trick: import_zod8.z.string().max(1e3).optional(),
-    empty: import_zod8.z.string().max(1e3).optional(),
-    late: import_zod8.z.string().max(1e3).optional()
+  messages: import_zod9.z.object({
+    candy: import_zod9.z.string().max(1e3).optional(),
+    trick: import_zod9.z.string().max(1e3).optional(),
+    empty: import_zod9.z.string().max(1e3).optional(),
+    late: import_zod9.z.string().max(1e3).optional()
   }).prefault({})
 }).superRefine((d, ctx) => {
   if ((d.mechanic === "escolha" || d.mechanic === "escolha_fixa" || d.mechanic === "quiz") && !d.options)
@@ -968,57 +1189,57 @@ var dropSchema = import_zod8.z.object({
   if ((d.mechanic === "digitar" || d.mechanic === "quiz") && !d.answers)
     ctx.addIssue({ code: "custom", path: ["answers"], message: `${d.key}: answers obrigat\xF3rio` });
 });
-var eventDropsConfigSchema = import_zod8.z.object({
-  version: import_zod8.z.literal(1),
-  timezone: import_zod8.z.string().default("America/Cuiaba"),
+var eventDropsConfigSchema = import_zod9.z.object({
+  version: import_zod9.z.literal(1),
+  timezone: import_zod9.z.string().default("America/Cuiaba"),
   role_id: snowflake,
   /** Canal da staff para avisos (ex.: falha de hierarquia). Ausente = só log. */
   staff_channel_id: snowflake.optional(),
-  event_role_duration: import_zod8.z.enum(["forever", "event_end"]).default("forever"),
-  points: import_zod8.z.object({ first: import_zod8.z.number().int().default(10), repeat: import_zod8.z.number().int().default(1) }).prefault({}),
-  trick_chance: import_zod8.z.number().min(0).max(1).default(0.3),
-  trick: import_zod8.z.object({ role_id: snowflake, duration_minutes: import_zod8.z.number().int().min(1) }).optional(),
+  event_role_duration: import_zod9.z.enum(["forever", "event_end"]).default("forever"),
+  points: import_zod9.z.object({ first: import_zod9.z.number().int().default(10), repeat: import_zod9.z.number().int().default(1) }).prefault({}),
+  trick_chance: import_zod9.z.number().min(0).max(1).default(0.3),
+  trick: import_zod9.z.object({ role_id: snowflake, duration_minutes: import_zod9.z.number().int().min(1) }).optional(),
   // Halloween não preenche
-  anti_abuse: import_zod8.z.object({
-    min_member_age_days: import_zod8.z.number().min(0).default(3),
-    excluded_role_ids: import_zod8.z.array(snowflake).default([]),
-    max_candies_per_user_per_day: import_zod8.z.number().int().min(1).nullable().default(null)
+  anti_abuse: import_zod9.z.object({
+    min_member_age_days: import_zod9.z.number().min(0).default(3),
+    excluded_role_ids: import_zod9.z.array(snowflake).default([]),
+    max_candies_per_user_per_day: import_zod9.z.number().int().min(1).nullable().default(null)
   }).prefault({}),
-  activity: import_zod8.z.object({
-    enabled: import_zod8.z.boolean().default(true),
-    channel_ids: import_zod8.z.array(snowflake).min(1),
-    window_seconds: import_zod8.z.number().int().default(300),
-    threshold: import_zod8.z.number().int().default(15),
-    chance: import_zod8.z.number().min(0).max(1).default(0.08),
-    channel_cooldown_minutes: import_zod8.z.number().int().default(20),
-    global_cooldown_minutes: import_zod8.z.number().int().default(0),
-    min_message_length: import_zod8.z.number().int().default(3),
-    per_user_seconds: import_zod8.z.number().int().default(20),
-    rarity_weights: import_zod8.z.object({
-      comum: import_zod8.z.number().default(60),
-      incomum: import_zod8.z.number().default(30),
-      raro: import_zod8.z.number().default(10)
+  activity: import_zod9.z.object({
+    enabled: import_zod9.z.boolean().default(true),
+    channel_ids: import_zod9.z.array(snowflake).min(1),
+    window_seconds: import_zod9.z.number().int().default(300),
+    threshold: import_zod9.z.number().int().default(15),
+    chance: import_zod9.z.number().min(0).max(1).default(0.08),
+    channel_cooldown_minutes: import_zod9.z.number().int().default(20),
+    global_cooldown_minutes: import_zod9.z.number().int().default(0),
+    min_message_length: import_zod9.z.number().int().default(3),
+    per_user_seconds: import_zod9.z.number().int().default(20),
+    rarity_weights: import_zod9.z.object({
+      comum: import_zod9.z.number().default(60),
+      incomum: import_zod9.z.number().default(30),
+      raro: import_zod9.z.number().default(10)
     }).prefault({})
   }).optional(),
-  schedule: import_zod8.z.array(
-    import_zod8.z.object({
-      at: import_zod8.z.string().datetime({ offset: true }),
-      drop_key: import_zod8.z.string(),
+  schedule: import_zod9.z.array(
+    import_zod9.z.object({
+      at: import_zod9.z.string().datetime({ offset: true }),
+      drop_key: import_zod9.z.string(),
       channel_id: snowflake
     })
   ).default([]),
-  drops: import_zod8.z.array(dropSchema).min(1),
-  thread: import_zod8.z.object({
-    forum_ids: import_zod8.z.array(snowflake).min(1),
-    allowed_tag_ids: import_zod8.z.array(snowflake).optional(),
-    allow_preexisting: import_zod8.z.boolean().default(false),
-    min_replies: import_zod8.z.number().int().default(5),
-    min_distinct_users: import_zod8.z.number().int().default(3),
-    min_chars: import_zod8.z.number().int().default(3),
-    reaction_emoji: import_zod8.z.string().default("\u{1F383}"),
-    max_rewards_per_user: import_zod8.z.number().int().min(1).default(1),
-    reply_message: import_zod8.z.string().max(1e3).optional(),
-    points: import_zod8.z.object({ first: import_zod8.z.number().int(), repeat: import_zod8.z.number().int() }).partial().optional()
+  drops: import_zod9.z.array(dropSchema).min(1),
+  thread: import_zod9.z.object({
+    forum_ids: import_zod9.z.array(snowflake).min(1),
+    allowed_tag_ids: import_zod9.z.array(snowflake).optional(),
+    allow_preexisting: import_zod9.z.boolean().default(false),
+    min_replies: import_zod9.z.number().int().default(5),
+    min_distinct_users: import_zod9.z.number().int().default(3),
+    min_chars: import_zod9.z.number().int().default(3),
+    reaction_emoji: import_zod9.z.string().default("\u{1F383}"),
+    max_rewards_per_user: import_zod9.z.number().int().min(1).default(1),
+    reply_message: import_zod9.z.string().max(1e3).optional(),
+    points: import_zod9.z.object({ first: import_zod9.z.number().int(), repeat: import_zod9.z.number().int() }).partial().optional()
   }).optional()
 }).superRefine((c, ctx) => {
   const keys = new Set(c.drops.map((d) => d.key));
@@ -1040,6 +1261,7 @@ var eventDropsConfigSchema = import_zod8.z.object({
 0 && (module.exports = {
   ACTION_SLOT_URL,
   ERROR_CODES,
+  FORM_INPUT_TYPES,
   FORM_LIMITS,
   LIMITS,
   MECHANICS,
@@ -1070,7 +1292,25 @@ var eventDropsConfigSchema = import_zod8.z.object({
   emojiSchema,
   eventDropsConfigSchema,
   formActionSchema,
-  formQuestionSchema,
+  formAvailabilitySchema,
+  formChannelFieldSchema,
+  formCheckboxFieldSchema,
+  formCheckboxesFieldSchema,
+  formDestinationSchema,
+  formFieldSchema,
+  formFileFieldSchema,
+  formIdSchema,
+  formLimitsSchema,
+  formMentionableFieldSchema,
+  formOptionSchema,
+  formRadioFieldSchema,
+  formRoleFieldSchema,
+  formSchema,
+  formSelectFieldSchema,
+  formTextBlockSchema,
+  formTextFieldSchema,
+  formUserFieldSchema,
+  formsConfigSchema,
   interactivePanelSchema,
   interactivePanelsConfigSchema,
   isComponentV2,

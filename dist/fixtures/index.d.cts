@@ -635,42 +635,10 @@ declare const VALID_PANEL_ACTIONS: readonly [{
         readonly removeRoleIds: readonly ["223456789012345678"];
     };
 }, {
-    readonly name: "formulário mínimo (0.16.0)";
+    readonly name: "abrir formulário (0.16.0): só o id do formulário de settings.forms";
     readonly action: {
         readonly kind: "form";
-        readonly title: "Denúncia";
-        readonly questions: readonly [{
-            readonly id: "oque";
-            readonly label: "O que aconteceu?";
-            readonly style: "paragraph";
-        }];
-        readonly channelId: "323456789012345678";
-    };
-}, {
-    readonly name: "formulário completo (0.16.0)";
-    readonly action: {
-        readonly kind: "form";
-        readonly title: "Inscrição na staff";
-        readonly questions: readonly [{
-            readonly id: "nome";
-            readonly label: "Como quer ser chamado?";
-            readonly maxLength: 80;
-            readonly placeholder: "Ana";
-        }, {
-            readonly id: "idade";
-            readonly label: "Idade";
-            readonly required: true;
-            readonly maxLength: 3;
-        }, {
-            readonly id: "porque";
-            readonly label: "Por que quer entrar?";
-            readonly style: "paragraph";
-            readonly required: false;
-        }];
-        readonly channelId: "323456789012345678";
-        readonly confirmation: "Recebemos sua inscrição. Responderemos em até 3 dias.";
-        readonly mentionRoleIds: readonly ["423456789012345678"];
-        readonly maxPerDay: 2;
+        readonly formId: "staff";
     };
 }];
 declare const INVALID_PANEL_ACTIONS: readonly [{
@@ -695,41 +663,161 @@ declare const INVALID_PANEL_ACTIONS: readonly [{
         readonly dm: "sim";
     };
 }, {
-    readonly name: "formulário com título acima de 45 caracteres";
+    readonly name: "abrir formulário sem o id";
     readonly action: {
         readonly kind: "form";
-        readonly title: "Formulário de inscrição para a equipe de moderação";
+    };
+}, {
+    readonly name: "abrir formulário com as perguntas embutidas (formato descartado da 0.16.0)";
+    readonly action: {
+        readonly kind: "form";
+        readonly title: "Inscrição";
         readonly questions: readonly [{
             readonly id: "a";
             readonly label: "Nome";
-        }];
-        readonly channelId: "323456789012345678";
-    };
-}, {
-    readonly name: "formulário com 6 perguntas";
-    readonly action: {
-        readonly kind: "form";
-        readonly title: "Longo";
-        readonly questions: {
-            id: string;
-            label: string;
-        }[];
-        readonly channelId: "323456789012345678";
-    };
-}, {
-    readonly name: "formulário com perguntas de mesmo id";
-    readonly action: {
-        readonly kind: "form";
-        readonly title: "Repetido";
-        readonly questions: readonly [{
-            readonly id: "a";
-            readonly label: "Nome";
-        }, {
-            readonly id: "a";
-            readonly label: "Idade";
         }];
         readonly channelId: "323456789012345678";
     };
 }];
 
-export { EVENT_DROPS_HALLOWEEN_2026, EVENT_DROPS_HALLOWEEN_2026_PARSED, EVENT_DROPS_INVALID, INVALID_MESSAGES, INVALID_PANEL_ACTIONS, INVALID_SEND_REQUESTS, VALID_MESSAGES, VALID_PANEL_ACTIONS, VALID_SEND_REQUESTS };
+/**
+ * Formulários (0.16.0) para os consumidores testarem contra o contrato real.
+ * O botão aponta com `{ kind: 'form', formId }`; o formulário mora em
+ * `settings.forms.items`.
+ */
+declare const VALID_FORMS: readonly [{
+    readonly name: "denúncia mínima";
+    readonly form: {
+        readonly id: "denuncia";
+        readonly name: "Denúncias";
+        readonly title: "Denúncia";
+        readonly fields: readonly [{
+            readonly id: "oque";
+            readonly type: "text";
+            readonly label: "O que aconteceu?";
+            readonly style: "paragraph";
+        }];
+        readonly destination: {
+            readonly type: "channel";
+            readonly channelId: "323456789012345678";
+        };
+    };
+}, {
+    readonly name: "inscrição com todos os tipos de campo";
+    readonly form: {
+        readonly id: "staff";
+        readonly name: "Inscrição na staff";
+        readonly title: "Inscrição na staff";
+        readonly fields: readonly [{
+            readonly id: "aviso";
+            readonly type: "text_block";
+            readonly content: "Leia as regras antes de enviar.";
+        }, {
+            readonly id: "idade";
+            readonly type: "radio";
+            readonly label: "Faixa de idade";
+            readonly options: readonly [{
+                readonly value: "menor";
+                readonly label: "Menos de 16";
+            }, {
+                readonly value: "maior";
+                readonly label: "16 ou mais";
+            }];
+        }, {
+            readonly id: "areas";
+            readonly type: "checkboxes";
+            readonly label: "Áreas";
+            readonly options: readonly [{
+                readonly value: "mod";
+                readonly label: "Moderação";
+            }, {
+                readonly value: "eventos";
+                readonly label: "Eventos";
+            }];
+            readonly minValues: 1;
+        }, {
+            readonly id: "prova";
+            readonly type: "file";
+            readonly label: "Print";
+            readonly required: false;
+            readonly maxFiles: 3;
+            readonly fileTypes: readonly ["image"];
+        }, {
+            readonly id: "regras";
+            readonly type: "checkbox";
+            readonly label: "Li as regras";
+        }];
+        readonly destination: {
+            readonly type: "channel";
+            readonly channelId: "323456789012345678";
+        };
+        readonly mentionRoleIds: readonly ["423456789012345678"];
+        readonly confirmation: "Recebemos sua inscrição.";
+        readonly limits: {
+            readonly perUserPerDay: 1;
+        };
+        readonly availability: {
+            readonly onePerUser: true;
+            readonly closesAt: "2026-12-31T23:59:00Z";
+        };
+        readonly access: {
+            readonly requiredRoleIds: readonly ["523456789012345678"];
+        };
+    };
+}];
+declare const INVALID_FORMS: readonly [{
+    readonly name: "título acima de 45 caracteres";
+    readonly form: {
+        readonly title: "Formulário de inscrição para a equipe de moderação";
+        readonly id: "denuncia";
+        readonly name: "Denúncias";
+        readonly fields: readonly [{
+            readonly id: "oque";
+            readonly type: "text";
+            readonly label: "O que aconteceu?";
+            readonly style: "paragraph";
+        }];
+        readonly destination: {
+            readonly type: "channel";
+            readonly channelId: "323456789012345678";
+        };
+    };
+}, {
+    readonly name: "6 componentes";
+    readonly form: {
+        readonly fields: {
+            id: string;
+            type: string;
+            label: string;
+        }[];
+        readonly id: "denuncia";
+        readonly name: "Denúncias";
+        readonly title: "Denúncia";
+        readonly destination: {
+            readonly type: "channel";
+            readonly channelId: "323456789012345678";
+        };
+    };
+}, {
+    readonly name: "escolha única com 1 opção";
+    readonly form: {
+        readonly fields: readonly [{
+            readonly id: "r";
+            readonly type: "radio";
+            readonly label: "R";
+            readonly options: readonly [{
+                readonly value: "a";
+                readonly label: "A";
+            }];
+        }];
+        readonly id: "denuncia";
+        readonly name: "Denúncias";
+        readonly title: "Denúncia";
+        readonly destination: {
+            readonly type: "channel";
+            readonly channelId: "323456789012345678";
+        };
+    };
+}];
+
+export { EVENT_DROPS_HALLOWEEN_2026, EVENT_DROPS_HALLOWEEN_2026_PARSED, EVENT_DROPS_INVALID, INVALID_FORMS, INVALID_MESSAGES, INVALID_PANEL_ACTIONS, INVALID_SEND_REQUESTS, VALID_FORMS, VALID_MESSAGES, VALID_PANEL_ACTIONS, VALID_SEND_REQUESTS };
