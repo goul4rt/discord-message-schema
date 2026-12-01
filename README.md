@@ -134,8 +134,12 @@ respostas no destino. As respostas nunca vão para o banco.
 - `FORM_LIMITS` exporta os números para o painel e o bot. `VALID_FORMS` e
   `INVALID_FORMS` estão no subpath `/fixtures`.
 
-Extensão: os objetos não são `strict`, então uma chave nova é ignorada por quem
-ainda não a conhece.
+Extensão: os objetos não são `strict`, mas o parse **remove** (`strip`) a chave
+que não conhece. Quem ainda não a conhece a ignora na leitura e a apaga se
+regravar o objeto inteiro. O painel do Delfus, desde a escrita por formulário,
+mantém as chaves do formulário salvo que o pacote dele não conhece; ainda assim,
+depois que alguém configurar revisão ou ações (0.17.0), não volte o painel para a
+0.16.0.
 
 ### Revisão e ações (v0.17.0)
 
