@@ -116,7 +116,7 @@ describe('formulário como entidade (0.16.0)', () => {
   });
 
   it('chave desconhecida (de uma versão futura) é ignorada, não recusada', () => {
-    const r = formSchema.safeParse(form({ review: { reviewerRoleIds: [] }, onSubmit: [] }));
+    const r = formSchema.safeParse(form({ onEscalate: [{ type: 'x' }], theme: 'azul' }));
     expect(r.success).toBe(true);
   });
 
@@ -137,4 +137,49 @@ describe('fixtures de formulário', () => {
   for (const f of INVALID_FORMS) {
     it(`recusa: ${f.name}`, () => expect(formSchema.safeParse(f.form).success).toBe(false));
   }
+});
+
+// Fase 2 (0.17.0): revisão pela equipe, ações automáticas e post em fórum.
+// Quebra se o contrato deixar salvar algo que o bot não consegue cumprir (ação de
+// aprovar sem revisão, dois tickets por envio) ou recusar o que a fase 2 promete.
+describe('revisão e ações (0.17.0)', () => {
+  const ROLE = '423456789012345678';
+  const review = { reviewerRoleIds: ['523456789012345678'] };
+
+  it('aceita revisão, ações ao enviar, aprovar e recusar, e o destino em fórum', () => {
+    const r = formSchema.safeParse(
+      form({
+        destination: { type: 'forum', channelId: CHANNEL, tagIds: ['623456789012345678'] },
+        review,
+        onSubmit: [{ type: 'add_role', roleId: ROLE }],
+        onApprove: [
+          { type: 'add_role', roleId: '723456789012345678' },
+          { type: 'remove_role', roleId: ROLE },
+          { type: 'open_ticket', categoryId: 'suporte' },
+        ],
+        onReject: [{ type: 'remove_role', roleId: ROLE }],
+      })
+    );
+    expect(r.success, JSON.stringify(r.success ? null : r.error.issues)).toBe(true);
+    if (r.success) expect(r.data.review?.notifyMember).toBe(true);
+  });
+
+  it('formulário da 0.16 continua valendo, sem revisão nem ações', () => {
+    expect(formSchema.safeParse(form()).success).toBe(true);
+  });
+
+  it.each([
+    ['aprovar sem revisão', { onApprove: [{ type: 'add_role', roleId: ROLE }] }],
+    ['recusar sem revisão', { onReject: [{ type: 'add_role', roleId: ROLE }] }],
+    ['revisão sem cargo', { review: { reviewerRoleIds: [] } }],
+    ['revisão com 11 cargos', { review: { reviewerRoleIds: Array.from({ length: 11 }, (_, i) => `5234567890123456${10 + i}`) } }],
+    ['dois tickets na mesma lista', { review, onApprove: [{ type: 'open_ticket', categoryId: 'a' }, { type: 'open_ticket', categoryId: 'b' }] }],
+    ['ticket ao enviar e ao aprovar', { review, onSubmit: [{ type: 'open_ticket', categoryId: 'a' }], onApprove: [{ type: 'open_ticket', categoryId: 'b' }] }],
+    ['dar e tirar o mesmo cargo', { onSubmit: [{ type: 'add_role', roleId: ROLE }, { type: 'remove_role', roleId: ROLE }] }],
+    ['6 ações', { onSubmit: Array.from({ length: 6 }, (_, i) => ({ type: 'add_role', roleId: `4234567890123456${10 + i}` })) }],
+    ['ação desconhecida', { onSubmit: [{ type: 'ban' }] }],
+    ['fórum com 6 tags', { destination: { type: 'forum', channelId: CHANNEL, tagIds: Array.from({ length: 6 }, (_, i) => `6234567890123456${10 + i}`) } }],
+  ])('recusa %s', (_n, extra) => {
+    expect(formSchema.safeParse(form(extra)).success).toBe(false);
+  });
 });

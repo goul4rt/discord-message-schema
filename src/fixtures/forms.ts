@@ -1,5 +1,5 @@
 /**
- * Formulários (0.16.0) para os consumidores testarem contra o contrato real.
+ * Formulários (0.16.0; revisão e ações na 0.17.0) para os consumidores testarem contra o contrato real.
  * O botão aponta com `{ kind: 'form', formId }`; o formulário mora em
  * `settings.forms.items`.
  */
@@ -39,6 +39,24 @@ export const VALID_FORMS = [
       limits: { perUserPerDay: 1 },
       availability: { onePerUser: true, closesAt: '2026-12-31T23:59:00Z' },
       access: { requiredRoleIds: ['523456789012345678'] },
+    },
+  },
+  {
+    name: 'candidatura com revisão, ações e post em fórum (0.17.0)',
+    form: {
+      id: 'candidatura',
+      name: 'Candidatura',
+      title: 'Candidatura',
+      fields: [{ id: 'porque', type: 'text', label: 'Por que quer entrar?', style: 'paragraph' }],
+      destination: { type: 'forum', channelId: '323456789012345678', tagIds: ['623456789012345678'] },
+      review: { reviewerRoleIds: ['523456789012345678'] },
+      onSubmit: [{ type: 'add_role', roleId: '423456789012345678' }],
+      onApprove: [
+        { type: 'remove_role', roleId: '423456789012345678' },
+        { type: 'add_role', roleId: '723456789012345678' },
+        { type: 'open_ticket', categoryId: 'entrevista' },
+      ],
+      onReject: [{ type: 'remove_role', roleId: '423456789012345678' }],
     },
   },
 ] as const;

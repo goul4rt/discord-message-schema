@@ -1010,6 +1010,24 @@ var VALID_FORMS = [
       availability: { onePerUser: true, closesAt: "2026-12-31T23:59:00Z" },
       access: { requiredRoleIds: ["523456789012345678"] }
     }
+  },
+  {
+    name: "candidatura com revis\xE3o, a\xE7\xF5es e post em f\xF3rum (0.17.0)",
+    form: {
+      id: "candidatura",
+      name: "Candidatura",
+      title: "Candidatura",
+      fields: [{ id: "porque", type: "text", label: "Por que quer entrar?", style: "paragraph" }],
+      destination: { type: "forum", channelId: "323456789012345678", tagIds: ["623456789012345678"] },
+      review: { reviewerRoleIds: ["523456789012345678"] },
+      onSubmit: [{ type: "add_role", roleId: "423456789012345678" }],
+      onApprove: [
+        { type: "remove_role", roleId: "423456789012345678" },
+        { type: "add_role", roleId: "723456789012345678" },
+        { type: "open_ticket", categoryId: "entrevista" }
+      ],
+      onReject: [{ type: "remove_role", roleId: "423456789012345678" }]
+    }
   }
 ];
 var INVALID_FORMS = [

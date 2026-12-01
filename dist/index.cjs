@@ -53,6 +53,7 @@ __export(index_exports, {
   emojiSchema: () => emojiSchema,
   eventDropsConfigSchema: () => eventDropsConfigSchema,
   formActionSchema: () => formActionSchema,
+  formAutoActionSchema: () => formAutoActionSchema,
   formAvailabilitySchema: () => formAvailabilitySchema,
   formChannelFieldSchema: () => formChannelFieldSchema,
   formCheckboxFieldSchema: () => formCheckboxFieldSchema,
@@ -65,6 +66,7 @@ __export(index_exports, {
   formMentionableFieldSchema: () => formMentionableFieldSchema,
   formOptionSchema: () => formOptionSchema,
   formRadioFieldSchema: () => formRadioFieldSchema,
+  formReviewSchema: () => formReviewSchema,
   formRoleFieldSchema: () => formRoleFieldSchema,
   formSchema: () => formSchema,
   formSelectFieldSchema: () => formSelectFieldSchema,
@@ -703,7 +705,15 @@ var FORM_LIMITS = {
   FORM_PER_DAY_DEFAULT: 200,
   FORM_PER_DAY_MAX: 2e3,
   /** Teto total de respostas (opcional). */
-  TOTAL_MAX: 1e5
+  TOTAL_MAX: 1e5,
+  /** Cargos que revisam as respostas (0.17.0). */
+  REVIEWER_ROLES_MAX: 10,
+  /** Ações automáticas por momento (ao enviar, aprovar, recusar). */
+  AUTO_ACTIONS_MAX: 5,
+  /** Tags aplicadas ao post no fórum de destino. */
+  FORUM_TAGS_MAX: 5,
+  /** Motivo escrito por quem revisa (modal, parágrafo). */
+  REASON_MAX: 1e3
 };
 var formIdSchema = import_zod7.z.string().min(1).max(32).regex(/^[A-Za-z0-9_-]+$/);
 var label = import_zod7.z.string().min(1).max(FORM_LIMITS.LABEL_MAX);
@@ -834,8 +844,25 @@ var FORM_INPUT_TYPES = [
   "checkbox"
 ];
 var formDestinationSchema = import_zod7.z.discriminatedUnion("type", [
-  import_zod7.z.object({ type: import_zod7.z.literal("channel"), channelId: snowflakeSchema })
+  import_zod7.z.object({ type: import_zod7.z.literal("channel"), channelId: snowflakeSchema }),
+  import_zod7.z.object({
+    type: import_zod7.z.literal("forum"),
+    channelId: snowflakeSchema,
+    tagIds: import_zod7.z.array(snowflakeSchema).max(FORM_LIMITS.FORUM_TAGS_MAX).optional()
+  })
 ]);
+var formAutoActionSchema = import_zod7.z.discriminatedUnion("type", [
+  import_zod7.z.object({ type: import_zod7.z.literal("add_role"), roleId: snowflakeSchema }),
+  import_zod7.z.object({ type: import_zod7.z.literal("remove_role"), roleId: snowflakeSchema }),
+  import_zod7.z.object({ type: import_zod7.z.literal("open_ticket"), categoryId: import_zod7.z.string().min(1).max(64) })
+]);
+var autoActions = import_zod7.z.array(formAutoActionSchema).max(FORM_LIMITS.AUTO_ACTIONS_MAX);
+var formReviewSchema = import_zod7.z.object({
+  /** Quem pode decidir (basta um destes cargos). */
+  reviewerRoleIds: import_zod7.z.array(snowflakeSchema).min(1).max(FORM_LIMITS.REVIEWER_ROLES_MAX),
+  /** Avisa o membro por DM da decisão (DM fechada: segue sem avisar). */
+  notifyMember: import_zod7.z.boolean().default(true)
+});
 var formLimitsSchema = import_zod7.z.object({
   /** Envios por pessoa por dia (ausente = 5). Fixo: 1 envio a cada 60 s por pessoa. */
   perUserPerDay: import_zod7.z.number().int().min(1).max(FORM_LIMITS.PER_DAY_MAX).optional(),
@@ -872,8 +899,38 @@ var formSchema = import_zod7.z.object({
   limits: formLimitsSchema.optional(),
   availability: formAvailabilitySchema.optional(),
   /** Quem pode responder: precisa de pelo menos um destes cargos (ausente = todos). */
-  access: import_zod7.z.object({ requiredRoleIds: import_zod7.z.array(snowflakeSchema).min(1).max(FORM_LIMITS.REQUIRED_ROLES_MAX) }).optional()
+  access: import_zod7.z.object({ requiredRoleIds: import_zod7.z.array(snowflakeSchema).min(1).max(FORM_LIMITS.REQUIRED_ROLES_MAX) }).optional(),
+  /** Revisão pela equipe (0.17.0). Ausente = as respostas só chegam. */
+  review: formReviewSchema.optional(),
+  /** Ações ao chegar uma resposta. */
+  onSubmit: autoActions.optional(),
+  /** Ações ao aprovar e ao recusar (exigem `review`). */
+  onApprove: autoActions.optional(),
+  onReject: autoActions.optional()
 }).superRefine((f, ctx) => {
+  const issue = (message, path) => {
+    ctx.addIssue({ code: "custom", message, path: [path] });
+  };
+  if (!f.review) {
+    if (f.onApprove?.length) issue("a\xE7\xE3o ao aprovar sem revis\xE3o", "onApprove");
+    if (f.onReject?.length) issue("a\xE7\xE3o ao recusar sem revis\xE3o", "onReject");
+  }
+  const lists = [
+    ["onSubmit", f.onSubmit],
+    ["onApprove", f.onApprove],
+    ["onReject", f.onReject]
+  ];
+  for (const [key, list] of lists) {
+    if (!list) continue;
+    if (list.filter((a) => a.type === "open_ticket").length > 1) issue("mais de um ticket", key);
+    const added = new Set(list.flatMap((a) => a.type === "add_role" ? [a.roleId] : []));
+    if (list.some((a) => a.type === "remove_role" && added.has(a.roleId))) {
+      issue("d\xE1 e tira o mesmo cargo", key);
+    }
+  }
+  const submitTicket = f.onSubmit?.some((a) => a.type === "open_ticket");
+  const decisionTicket = [...f.onApprove ?? [], ...f.onReject ?? []].some((a) => a.type === "open_ticket");
+  if (submitTicket && decisionTicket) issue("ticket ao enviar e na decis\xE3o", "onSubmit");
   if (new Set(f.fields.map((x) => x.id)).size !== f.fields.length) {
     ctx.addIssue({ code: "custom", message: "dois campos com o mesmo id", path: ["fields"] });
   }
@@ -1292,6 +1349,7 @@ var eventDropsConfigSchema = import_zod9.z.object({
   emojiSchema,
   eventDropsConfigSchema,
   formActionSchema,
+  formAutoActionSchema,
   formAvailabilitySchema,
   formChannelFieldSchema,
   formCheckboxFieldSchema,
@@ -1304,6 +1362,7 @@ var eventDropsConfigSchema = import_zod9.z.object({
   formMentionableFieldSchema,
   formOptionSchema,
   formRadioFieldSchema,
+  formReviewSchema,
   formRoleFieldSchema,
   formSchema,
   formSelectFieldSchema,

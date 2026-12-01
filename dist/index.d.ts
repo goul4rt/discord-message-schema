@@ -2460,7 +2460,7 @@ type InteractivePanel = z.infer<typeof interactivePanelSchema>;
 type InteractivePanelsConfig = z.infer<typeof interactivePanelsConfigSchema>;
 
 /**
- * Formulários (0.16.0): entidade própria, reutilizável, guardada em
+ * Formulários (0.16.0; revisão, ações e fórum na 0.17.0): entidade própria, reutilizável, guardada em
  * `GuildConfig.settings.forms`. Um botão ou opção de menu só aponta para um
  * formulário (`{ kind: 'form', formId }`, em interactive-panels). O bot monta o
  * modal a partir daqui e posta as respostas no destino; as respostas nunca vão
@@ -2523,6 +2523,14 @@ declare const FORM_LIMITS: {
     readonly FORM_PER_DAY_MAX: 2000;
     /** Teto total de respostas (opcional). */
     readonly TOTAL_MAX: 100000;
+    /** Cargos que revisam as respostas (0.17.0). */
+    readonly REVIEWER_ROLES_MAX: 10;
+    /** Ações automáticas por momento (ao enviar, aprovar, recusar). */
+    readonly AUTO_ACTIONS_MAX: 5;
+    /** Tags aplicadas ao post no fórum de destino. */
+    readonly FORUM_TAGS_MAX: 5;
+    /** Motivo escrito por quem revisa (modal, parágrafo). */
+    readonly REASON_MAX: 1000;
 };
 /** Id estável (custom_id do campo, chave no Redis): curto e sem separadores do bot. */
 declare const formIdSchema: z.ZodString;
@@ -2774,14 +2782,38 @@ declare const formFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
 /** Tipos de campo que recebem resposta (todos menos o bloco de texto). */
 declare const FORM_INPUT_TYPES: readonly ["text", "select", "user", "role", "mentionable", "channel", "file", "radio", "checkboxes", "checkbox"];
 /**
- * Para onde vão as respostas. União por tipo: só `channel` nesta versão; `forum`
- * (um post por resposta) e `ticket` (abre ticket numa categoria) entram depois
- * como novos membros, e um bot antigo recusa só o formulário que os usar.
+ * Para onde vão as respostas. União por tipo: `channel` (mensagem no canal) e,
+ * desde a 0.17.0, `forum` (um post por resposta, com tags opcionais). Um bot
+ * antigo recusa só o formulário que usar um tipo que ele não conhece.
  */
 declare const formDestinationSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     type: z.ZodLiteral<"channel">;
     channelId: z.ZodString;
+}, z.core.$strip>, z.ZodObject<{
+    type: z.ZodLiteral<"forum">;
+    channelId: z.ZodString;
+    tagIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
 }, z.core.$strip>], "type">;
+/**
+ * Ação automática (0.17.0) sobre quem enviou: dar ou tirar um cargo (com a
+ * hierarquia conferida pelo bot e por quem configura), ou abrir um ticket na
+ * categoria com as respostas como primeira mensagem.
+ */
+declare const formAutoActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
+    type: z.ZodLiteral<"add_role">;
+    roleId: z.ZodString;
+}, z.core.$strip>, z.ZodObject<{
+    type: z.ZodLiteral<"remove_role">;
+    roleId: z.ZodString;
+}, z.core.$strip>, z.ZodObject<{
+    type: z.ZodLiteral<"open_ticket">;
+    categoryId: z.ZodString;
+}, z.core.$strip>], "type">;
+/** Revisão pela equipe na própria mensagem: Aprovar, Recusar, Pedir mais informações. */
+declare const formReviewSchema: z.ZodObject<{
+    reviewerRoleIds: z.ZodArray<z.ZodString>;
+    notifyMember: z.ZodDefault<z.ZodBoolean>;
+}, z.core.$strip>;
 declare const formLimitsSchema: z.ZodObject<{
     perUserPerDay: z.ZodOptional<z.ZodNumber>;
     perFormPerMinute: z.ZodOptional<z.ZodNumber>;
@@ -2912,6 +2944,10 @@ declare const formSchema: z.ZodObject<{
     destination: z.ZodDiscriminatedUnion<[z.ZodObject<{
         type: z.ZodLiteral<"channel">;
         channelId: z.ZodString;
+    }, z.core.$strip>, z.ZodObject<{
+        type: z.ZodLiteral<"forum">;
+        channelId: z.ZodString;
+        tagIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
     }, z.core.$strip>], "type">;
     mentionRoleIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
     confirmation: z.ZodOptional<z.ZodString>;
@@ -2929,6 +2965,40 @@ declare const formSchema: z.ZodObject<{
     access: z.ZodOptional<z.ZodObject<{
         requiredRoleIds: z.ZodArray<z.ZodString>;
     }, z.core.$strip>>;
+    review: z.ZodOptional<z.ZodObject<{
+        reviewerRoleIds: z.ZodArray<z.ZodString>;
+        notifyMember: z.ZodDefault<z.ZodBoolean>;
+    }, z.core.$strip>>;
+    onSubmit: z.ZodOptional<z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
+        type: z.ZodLiteral<"add_role">;
+        roleId: z.ZodString;
+    }, z.core.$strip>, z.ZodObject<{
+        type: z.ZodLiteral<"remove_role">;
+        roleId: z.ZodString;
+    }, z.core.$strip>, z.ZodObject<{
+        type: z.ZodLiteral<"open_ticket">;
+        categoryId: z.ZodString;
+    }, z.core.$strip>], "type">>>;
+    onApprove: z.ZodOptional<z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
+        type: z.ZodLiteral<"add_role">;
+        roleId: z.ZodString;
+    }, z.core.$strip>, z.ZodObject<{
+        type: z.ZodLiteral<"remove_role">;
+        roleId: z.ZodString;
+    }, z.core.$strip>, z.ZodObject<{
+        type: z.ZodLiteral<"open_ticket">;
+        categoryId: z.ZodString;
+    }, z.core.$strip>], "type">>>;
+    onReject: z.ZodOptional<z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
+        type: z.ZodLiteral<"add_role">;
+        roleId: z.ZodString;
+    }, z.core.$strip>, z.ZodObject<{
+        type: z.ZodLiteral<"remove_role">;
+        roleId: z.ZodString;
+    }, z.core.$strip>, z.ZodObject<{
+        type: z.ZodLiteral<"open_ticket">;
+        categoryId: z.ZodString;
+    }, z.core.$strip>], "type">>>;
 }, z.core.$strip>;
 /** `settings.forms`: lista de formulários do servidor. */
 declare const formsConfigSchema: z.ZodObject<{
@@ -3052,6 +3122,10 @@ declare const formsConfigSchema: z.ZodObject<{
         destination: z.ZodDiscriminatedUnion<[z.ZodObject<{
             type: z.ZodLiteral<"channel">;
             channelId: z.ZodString;
+        }, z.core.$strip>, z.ZodObject<{
+            type: z.ZodLiteral<"forum">;
+            channelId: z.ZodString;
+            tagIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
         }, z.core.$strip>], "type">;
         mentionRoleIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
         confirmation: z.ZodOptional<z.ZodString>;
@@ -3069,6 +3143,40 @@ declare const formsConfigSchema: z.ZodObject<{
         access: z.ZodOptional<z.ZodObject<{
             requiredRoleIds: z.ZodArray<z.ZodString>;
         }, z.core.$strip>>;
+        review: z.ZodOptional<z.ZodObject<{
+            reviewerRoleIds: z.ZodArray<z.ZodString>;
+            notifyMember: z.ZodDefault<z.ZodBoolean>;
+        }, z.core.$strip>>;
+        onSubmit: z.ZodOptional<z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
+            type: z.ZodLiteral<"add_role">;
+            roleId: z.ZodString;
+        }, z.core.$strip>, z.ZodObject<{
+            type: z.ZodLiteral<"remove_role">;
+            roleId: z.ZodString;
+        }, z.core.$strip>, z.ZodObject<{
+            type: z.ZodLiteral<"open_ticket">;
+            categoryId: z.ZodString;
+        }, z.core.$strip>], "type">>>;
+        onApprove: z.ZodOptional<z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
+            type: z.ZodLiteral<"add_role">;
+            roleId: z.ZodString;
+        }, z.core.$strip>, z.ZodObject<{
+            type: z.ZodLiteral<"remove_role">;
+            roleId: z.ZodString;
+        }, z.core.$strip>, z.ZodObject<{
+            type: z.ZodLiteral<"open_ticket">;
+            categoryId: z.ZodString;
+        }, z.core.$strip>], "type">>>;
+        onReject: z.ZodOptional<z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
+            type: z.ZodLiteral<"add_role">;
+            roleId: z.ZodString;
+        }, z.core.$strip>, z.ZodObject<{
+            type: z.ZodLiteral<"remove_role">;
+            roleId: z.ZodString;
+        }, z.core.$strip>, z.ZodObject<{
+            type: z.ZodLiteral<"open_ticket">;
+            categoryId: z.ZodString;
+        }, z.core.$strip>], "type">>>;
     }, z.core.$strip>>>;
 }, z.core.$strip>;
 type FormField = z.infer<typeof formFieldSchema>;
@@ -3080,5 +3188,7 @@ type FormOption = z.infer<typeof formOptionSchema>;
 type FormDestination = z.infer<typeof formDestinationSchema>;
 type Form = z.infer<typeof formSchema>;
 type FormsConfig = z.infer<typeof formsConfigSchema>;
+type FormAutoAction = z.infer<typeof formAutoActionSchema>;
+type FormReview = z.infer<typeof formReviewSchema>;
 
-export { ACTION_SLOT_URL, type ActionRow, type AllowedMentions, type ComponentV2, type Container, ERROR_CODES, type Embed, type EmbedField, type Emoji, FORM_INPUT_TYPES, FORM_LIMITS, type Form, type FormAction, type FormDestination, type FormField, type FormFieldType, type FormInputField, type FormOption, type FormsConfig, type InteractivePanel, type InteractivePanelsConfig, LIMITS, type Limits, type LinkButton, type MediaGallery, type MediaItem, type Message, type MessageComponent, PLACEHOLDERS, PLACEHOLDER_PATTERN, type PanelAction, type PanelButton, type PanelComponent, type PanelGate, type PanelSelect, type PlaceholderKey, ROLE_ACTION_REMOVE_MAX, type Section, type SendErrorCode, type SendMessageRequest, type SendMessageResponse, type Separator, type TagLossDm, type TextDisplay, type Thumbnail, type TimestampStyle, actionButtonSchema, actionRowSchema, actionSlotIds, allowedMentionsSchema, componentSchema, componentV2Schema, componentsV2TotalChars, containerSchema, containerSubComponentSchema, containsPlaceholder, countComponentsV2, countPanelAutomationComponents, countPanelAutomationRows, discordTimestamp, embedFieldSchema, embedSchema, embedTotalChars, emojiSchema, formActionSchema, formAvailabilitySchema, formChannelFieldSchema, formCheckboxFieldSchema, formCheckboxesFieldSchema, formDestinationSchema, formFieldSchema, formFileFieldSchema, formIdSchema, formLimitsSchema, formMentionableFieldSchema, formOptionSchema, formRadioFieldSchema, formRoleFieldSchema, formSchema, formSelectFieldSchema, formTextBlockSchema, formTextFieldSchema, formUserFieldSchema, formsConfigSchema, interactivePanelSchema, interactivePanelsConfigSchema, isComponentV2, linkButtonSchema, mediaGallerySchema, mediaItemSchema, messageSchema, panelActionSchema, panelButtonSchema, panelComponentSchema, panelGateSchema, panelSelectOptionSchema, panelSelectSchema, resolvePlaceholders, sectionSchema, selectMenuSchema, selectOptionSchema, sendErrorSchema, sendMessageRequestSchema, sendMessageResponseSchema, separatorSchema, snowflakeSchema, tagLossDmSchema, textDisplaySchema, thumbnailSchema, timePlaceholderValues, urlSchema, usernameSchema };
+export { ACTION_SLOT_URL, type ActionRow, type AllowedMentions, type ComponentV2, type Container, ERROR_CODES, type Embed, type EmbedField, type Emoji, FORM_INPUT_TYPES, FORM_LIMITS, type Form, type FormAction, type FormAutoAction, type FormDestination, type FormField, type FormFieldType, type FormInputField, type FormOption, type FormReview, type FormsConfig, type InteractivePanel, type InteractivePanelsConfig, LIMITS, type Limits, type LinkButton, type MediaGallery, type MediaItem, type Message, type MessageComponent, PLACEHOLDERS, PLACEHOLDER_PATTERN, type PanelAction, type PanelButton, type PanelComponent, type PanelGate, type PanelSelect, type PlaceholderKey, ROLE_ACTION_REMOVE_MAX, type Section, type SendErrorCode, type SendMessageRequest, type SendMessageResponse, type Separator, type TagLossDm, type TextDisplay, type Thumbnail, type TimestampStyle, actionButtonSchema, actionRowSchema, actionSlotIds, allowedMentionsSchema, componentSchema, componentV2Schema, componentsV2TotalChars, containerSchema, containerSubComponentSchema, containsPlaceholder, countComponentsV2, countPanelAutomationComponents, countPanelAutomationRows, discordTimestamp, embedFieldSchema, embedSchema, embedTotalChars, emojiSchema, formActionSchema, formAutoActionSchema, formAvailabilitySchema, formChannelFieldSchema, formCheckboxFieldSchema, formCheckboxesFieldSchema, formDestinationSchema, formFieldSchema, formFileFieldSchema, formIdSchema, formLimitsSchema, formMentionableFieldSchema, formOptionSchema, formRadioFieldSchema, formReviewSchema, formRoleFieldSchema, formSchema, formSelectFieldSchema, formTextBlockSchema, formTextFieldSchema, formUserFieldSchema, formsConfigSchema, interactivePanelSchema, interactivePanelsConfigSchema, isComponentV2, linkButtonSchema, mediaGallerySchema, mediaItemSchema, messageSchema, panelActionSchema, panelButtonSchema, panelComponentSchema, panelGateSchema, panelSelectOptionSchema, panelSelectSchema, resolvePlaceholders, sectionSchema, selectMenuSchema, selectOptionSchema, sendErrorSchema, sendMessageRequestSchema, sendMessageResponseSchema, separatorSchema, snowflakeSchema, tagLossDmSchema, textDisplaySchema, thumbnailSchema, timePlaceholderValues, urlSchema, usernameSchema };

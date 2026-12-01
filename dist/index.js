@@ -598,7 +598,15 @@ var FORM_LIMITS = {
   FORM_PER_DAY_DEFAULT: 200,
   FORM_PER_DAY_MAX: 2e3,
   /** Teto total de respostas (opcional). */
-  TOTAL_MAX: 1e5
+  TOTAL_MAX: 1e5,
+  /** Cargos que revisam as respostas (0.17.0). */
+  REVIEWER_ROLES_MAX: 10,
+  /** Ações automáticas por momento (ao enviar, aprovar, recusar). */
+  AUTO_ACTIONS_MAX: 5,
+  /** Tags aplicadas ao post no fórum de destino. */
+  FORUM_TAGS_MAX: 5,
+  /** Motivo escrito por quem revisa (modal, parágrafo). */
+  REASON_MAX: 1e3
 };
 var formIdSchema = z7.string().min(1).max(32).regex(/^[A-Za-z0-9_-]+$/);
 var label = z7.string().min(1).max(FORM_LIMITS.LABEL_MAX);
@@ -729,8 +737,25 @@ var FORM_INPUT_TYPES = [
   "checkbox"
 ];
 var formDestinationSchema = z7.discriminatedUnion("type", [
-  z7.object({ type: z7.literal("channel"), channelId: snowflakeSchema })
+  z7.object({ type: z7.literal("channel"), channelId: snowflakeSchema }),
+  z7.object({
+    type: z7.literal("forum"),
+    channelId: snowflakeSchema,
+    tagIds: z7.array(snowflakeSchema).max(FORM_LIMITS.FORUM_TAGS_MAX).optional()
+  })
 ]);
+var formAutoActionSchema = z7.discriminatedUnion("type", [
+  z7.object({ type: z7.literal("add_role"), roleId: snowflakeSchema }),
+  z7.object({ type: z7.literal("remove_role"), roleId: snowflakeSchema }),
+  z7.object({ type: z7.literal("open_ticket"), categoryId: z7.string().min(1).max(64) })
+]);
+var autoActions = z7.array(formAutoActionSchema).max(FORM_LIMITS.AUTO_ACTIONS_MAX);
+var formReviewSchema = z7.object({
+  /** Quem pode decidir (basta um destes cargos). */
+  reviewerRoleIds: z7.array(snowflakeSchema).min(1).max(FORM_LIMITS.REVIEWER_ROLES_MAX),
+  /** Avisa o membro por DM da decisão (DM fechada: segue sem avisar). */
+  notifyMember: z7.boolean().default(true)
+});
 var formLimitsSchema = z7.object({
   /** Envios por pessoa por dia (ausente = 5). Fixo: 1 envio a cada 60 s por pessoa. */
   perUserPerDay: z7.number().int().min(1).max(FORM_LIMITS.PER_DAY_MAX).optional(),
@@ -767,8 +792,38 @@ var formSchema = z7.object({
   limits: formLimitsSchema.optional(),
   availability: formAvailabilitySchema.optional(),
   /** Quem pode responder: precisa de pelo menos um destes cargos (ausente = todos). */
-  access: z7.object({ requiredRoleIds: z7.array(snowflakeSchema).min(1).max(FORM_LIMITS.REQUIRED_ROLES_MAX) }).optional()
+  access: z7.object({ requiredRoleIds: z7.array(snowflakeSchema).min(1).max(FORM_LIMITS.REQUIRED_ROLES_MAX) }).optional(),
+  /** Revisão pela equipe (0.17.0). Ausente = as respostas só chegam. */
+  review: formReviewSchema.optional(),
+  /** Ações ao chegar uma resposta. */
+  onSubmit: autoActions.optional(),
+  /** Ações ao aprovar e ao recusar (exigem `review`). */
+  onApprove: autoActions.optional(),
+  onReject: autoActions.optional()
 }).superRefine((f, ctx) => {
+  const issue = (message, path) => {
+    ctx.addIssue({ code: "custom", message, path: [path] });
+  };
+  if (!f.review) {
+    if (f.onApprove?.length) issue("a\xE7\xE3o ao aprovar sem revis\xE3o", "onApprove");
+    if (f.onReject?.length) issue("a\xE7\xE3o ao recusar sem revis\xE3o", "onReject");
+  }
+  const lists = [
+    ["onSubmit", f.onSubmit],
+    ["onApprove", f.onApprove],
+    ["onReject", f.onReject]
+  ];
+  for (const [key, list] of lists) {
+    if (!list) continue;
+    if (list.filter((a) => a.type === "open_ticket").length > 1) issue("mais de um ticket", key);
+    const added = new Set(list.flatMap((a) => a.type === "add_role" ? [a.roleId] : []));
+    if (list.some((a) => a.type === "remove_role" && added.has(a.roleId))) {
+      issue("d\xE1 e tira o mesmo cargo", key);
+    }
+  }
+  const submitTicket = f.onSubmit?.some((a) => a.type === "open_ticket");
+  const decisionTicket = [...f.onApprove ?? [], ...f.onReject ?? []].some((a) => a.type === "open_ticket");
+  if (submitTicket && decisionTicket) issue("ticket ao enviar e na decis\xE3o", "onSubmit");
   if (new Set(f.fields.map((x) => x.id)).size !== f.fields.length) {
     ctx.addIssue({ code: "custom", message: "dois campos com o mesmo id", path: ["fields"] });
   }
@@ -1186,6 +1241,7 @@ export {
   emojiSchema,
   eventDropsConfigSchema,
   formActionSchema,
+  formAutoActionSchema,
   formAvailabilitySchema,
   formChannelFieldSchema,
   formCheckboxFieldSchema,
@@ -1198,6 +1254,7 @@ export {
   formMentionableFieldSchema,
   formOptionSchema,
   formRadioFieldSchema,
+  formReviewSchema,
   formRoleFieldSchema,
   formSchema,
   formSelectFieldSchema,

@@ -1,5 +1,5 @@
 /**
- * Formulários (0.16.0): entidade própria, reutilizável, guardada em
+ * Formulários (0.16.0; revisão, ações e fórum na 0.17.0): entidade própria, reutilizável, guardada em
  * `GuildConfig.settings.forms`. Um botão ou opção de menu só aponta para um
  * formulário (`{ kind: 'form', formId }`, em interactive-panels). O bot monta o
  * modal a partir daqui e posta as respostas no destino; as respostas nunca vão
@@ -64,6 +64,14 @@ export const FORM_LIMITS = {
   FORM_PER_DAY_MAX: 2000,
   /** Teto total de respostas (opcional). */
   TOTAL_MAX: 100000,
+  /** Cargos que revisam as respostas (0.17.0). */
+  REVIEWER_ROLES_MAX: 10,
+  /** Ações automáticas por momento (ao enviar, aprovar, recusar). */
+  AUTO_ACTIONS_MAX: 5,
+  /** Tags aplicadas ao post no fórum de destino. */
+  FORUM_TAGS_MAX: 5,
+  /** Motivo escrito por quem revisa (modal, parágrafo). */
+  REASON_MAX: 1000,
 } as const;
 
 /** Id estável (custom_id do campo, chave no Redis): curto e sem separadores do bot. */
@@ -233,13 +241,38 @@ export const FORM_INPUT_TYPES = [
 ] as const;
 
 /**
- * Para onde vão as respostas. União por tipo: só `channel` nesta versão; `forum`
- * (um post por resposta) e `ticket` (abre ticket numa categoria) entram depois
- * como novos membros, e um bot antigo recusa só o formulário que os usar.
+ * Para onde vão as respostas. União por tipo: `channel` (mensagem no canal) e,
+ * desde a 0.17.0, `forum` (um post por resposta, com tags opcionais). Um bot
+ * antigo recusa só o formulário que usar um tipo que ele não conhece.
  */
 export const formDestinationSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('channel'), channelId: snowflakeSchema }),
+  z.object({
+    type: z.literal('forum'),
+    channelId: snowflakeSchema,
+    tagIds: z.array(snowflakeSchema).max(FORM_LIMITS.FORUM_TAGS_MAX).optional(),
+  }),
 ]);
+
+/**
+ * Ação automática (0.17.0) sobre quem enviou: dar ou tirar um cargo (com a
+ * hierarquia conferida pelo bot e por quem configura), ou abrir um ticket na
+ * categoria com as respostas como primeira mensagem.
+ */
+export const formAutoActionSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('add_role'), roleId: snowflakeSchema }),
+  z.object({ type: z.literal('remove_role'), roleId: snowflakeSchema }),
+  z.object({ type: z.literal('open_ticket'), categoryId: z.string().min(1).max(64) }),
+]);
+const autoActions = z.array(formAutoActionSchema).max(FORM_LIMITS.AUTO_ACTIONS_MAX);
+
+/** Revisão pela equipe na própria mensagem: Aprovar, Recusar, Pedir mais informações. */
+export const formReviewSchema = z.object({
+  /** Quem pode decidir (basta um destes cargos). */
+  reviewerRoleIds: z.array(snowflakeSchema).min(1).max(FORM_LIMITS.REVIEWER_ROLES_MAX),
+  /** Avisa o membro por DM da decisão (DM fechada: segue sem avisar). */
+  notifyMember: z.boolean().default(true),
+});
 
 export const formLimitsSchema = z.object({
   /** Envios por pessoa por dia (ausente = 5). Fixo: 1 envio a cada 60 s por pessoa. */
@@ -285,8 +318,39 @@ export const formSchema = z
     access: z
       .object({ requiredRoleIds: z.array(snowflakeSchema).min(1).max(FORM_LIMITS.REQUIRED_ROLES_MAX) })
       .optional(),
+    /** Revisão pela equipe (0.17.0). Ausente = as respostas só chegam. */
+    review: formReviewSchema.optional(),
+    /** Ações ao chegar uma resposta. */
+    onSubmit: autoActions.optional(),
+    /** Ações ao aprovar e ao recusar (exigem `review`). */
+    onApprove: autoActions.optional(),
+    onReject: autoActions.optional(),
   })
   .superRefine((f, ctx) => {
+    const issue = (message: string, path: string): void => {
+      ctx.addIssue({ code: 'custom', message, path: [path] });
+    };
+    if (!f.review) {
+      if (f.onApprove?.length) issue('ação ao aprovar sem revisão', 'onApprove');
+      if (f.onReject?.length) issue('ação ao recusar sem revisão', 'onReject');
+    }
+    const lists = [
+      ['onSubmit', f.onSubmit],
+      ['onApprove', f.onApprove],
+      ['onReject', f.onReject],
+    ] as const;
+    for (const [key, list] of lists) {
+      if (!list) continue;
+      if (list.filter((a) => a.type === 'open_ticket').length > 1) issue('mais de um ticket', key);
+      const added = new Set(list.flatMap((a) => (a.type === 'add_role' ? [a.roleId] : [])));
+      if (list.some((a) => a.type === 'remove_role' && added.has(a.roleId))) {
+        issue('dá e tira o mesmo cargo', key);
+      }
+    }
+    // um envio abre no máximo um ticket: ao enviar OU na decisão
+    const submitTicket = f.onSubmit?.some((a) => a.type === 'open_ticket');
+    const decisionTicket = [...(f.onApprove ?? []), ...(f.onReject ?? [])].some((a) => a.type === 'open_ticket');
+    if (submitTicket && decisionTicket) issue('ticket ao enviar e na decisão', 'onSubmit');
     if (new Set(f.fields.map((x) => x.id)).size !== f.fields.length) {
       ctx.addIssue({ code: 'custom', message: 'dois campos com o mesmo id', path: ['fields'] });
     }
@@ -313,3 +377,5 @@ export type FormOption = z.infer<typeof formOptionSchema>;
 export type FormDestination = z.infer<typeof formDestinationSchema>;
 export type Form = z.infer<typeof formSchema>;
 export type FormsConfig = z.infer<typeof formsConfigSchema>;
+export type FormAutoAction = z.infer<typeof formAutoActionSchema>;
+export type FormReview = z.infer<typeof formReviewSchema>;

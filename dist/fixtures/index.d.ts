@@ -681,7 +681,7 @@ declare const INVALID_PANEL_ACTIONS: readonly [{
 }];
 
 /**
- * Formulários (0.16.0) para os consumidores testarem contra o contrato real.
+ * Formulários (0.16.0; revisão e ações na 0.17.0) para os consumidores testarem contra o contrato real.
  * O botão aponta com `{ kind: 'form', formId }`; o formulário mora em
  * `settings.forms.items`.
  */
@@ -763,6 +763,45 @@ declare const VALID_FORMS: readonly [{
         readonly access: {
             readonly requiredRoleIds: readonly ["523456789012345678"];
         };
+    };
+}, {
+    readonly name: "candidatura com revisão, ações e post em fórum (0.17.0)";
+    readonly form: {
+        readonly id: "candidatura";
+        readonly name: "Candidatura";
+        readonly title: "Candidatura";
+        readonly fields: readonly [{
+            readonly id: "porque";
+            readonly type: "text";
+            readonly label: "Por que quer entrar?";
+            readonly style: "paragraph";
+        }];
+        readonly destination: {
+            readonly type: "forum";
+            readonly channelId: "323456789012345678";
+            readonly tagIds: readonly ["623456789012345678"];
+        };
+        readonly review: {
+            readonly reviewerRoleIds: readonly ["523456789012345678"];
+        };
+        readonly onSubmit: readonly [{
+            readonly type: "add_role";
+            readonly roleId: "423456789012345678";
+        }];
+        readonly onApprove: readonly [{
+            readonly type: "remove_role";
+            readonly roleId: "423456789012345678";
+        }, {
+            readonly type: "add_role";
+            readonly roleId: "723456789012345678";
+        }, {
+            readonly type: "open_ticket";
+            readonly categoryId: "entrevista";
+        }];
+        readonly onReject: readonly [{
+            readonly type: "remove_role";
+            readonly roleId: "423456789012345678";
+        }];
     };
 }];
 declare const INVALID_FORMS: readonly [{

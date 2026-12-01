@@ -129,13 +129,28 @@ respostas no destino. As respostas nunca vão para o banco.
   - `checkboxes` (CheckboxGroup, até 10);
   - `checkbox` (uma caixa);
   - `text_block` (TextDisplay de instrução, conta no limite de 5).
-- `destination`: união por `type`. Nesta versão só existe `channel`; `forum` e
-  `ticket` entram depois.
+- `destination`: união por `type`: `channel` e, desde a 0.17.0, `forum`
+  (`channelId` e até 5 `tagIds`; um post por resposta).
 - `FORM_LIMITS` exporta os números para o painel e o bot. `VALID_FORMS` e
   `INVALID_FORMS` estão no subpath `/fixtures`.
 
-Extensão: os objetos não são `strict`, então uma chave nova (por exemplo
-`review`, `onSubmit` ou `onApprove`) é ignorada por quem ainda não a conhece.
+Extensão: os objetos não são `strict`, então uma chave nova é ignorada por quem
+ainda não a conhece.
+
+### Revisão e ações (v0.17.0)
+
+- `review`: `reviewerRoleIds` (1 a 10 cargos que decidem) e `notifyMember`
+  (padrão `true`: DM ao membro com a decisão). A mensagem das respostas ganha
+  Aprovar, Recusar e Pedir mais informações; o estado da revisão fica na própria
+  mensagem, nunca no banco.
+- `onSubmit`, `onApprove` e `onReject`: até 5 ações cada
+  (`formAutoActionSchema`): `add_role`, `remove_role` e `open_ticket`
+  (`categoryId`, ticket com as respostas como primeira mensagem).
+  `onApprove`/`onReject` exigem `review`; cada lista abre no máximo um ticket, e
+  um envio não abre ticket ao enviar e de novo na decisão; a mesma lista não dá e
+  tira o mesmo cargo.
+- Um bot 0.16 ignora `review` e as ações (as respostas só chegam) e recusa o
+  formulário com destino `forum`. Por isso o bot sobe antes do painel.
 
 Compatibilidade: um bot ou painel com a 0.15 recusa a ação `form` no parse,
 porque o `kind` é desconhecido. Por isso o bot sobe antes do painel. Um painel
