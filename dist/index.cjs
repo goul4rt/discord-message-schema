@@ -858,8 +858,8 @@ var formAutoActionSchema = import_zod7.z.discriminatedUnion("type", [
 ]);
 var autoActions = import_zod7.z.array(formAutoActionSchema).max(FORM_LIMITS.AUTO_ACTIONS_MAX);
 var formReviewSchema = import_zod7.z.object({
-  /** Quem pode decidir (basta um destes cargos). */
-  reviewerRoleIds: import_zod7.z.array(snowflakeSchema).min(1).max(FORM_LIMITS.REVIEWER_ROLES_MAX),
+  /** Quem pode decidir (basta um destes cargos). Vazio: só quem tem Gerenciar servidor. */
+  reviewerRoleIds: import_zod7.z.array(snowflakeSchema).max(FORM_LIMITS.REVIEWER_ROLES_MAX),
   /** Avisa o membro por DM da decisão (DM fechada: segue sem avisar). */
   notifyMember: import_zod7.z.boolean().default(true)
 });

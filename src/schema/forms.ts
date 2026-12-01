@@ -268,8 +268,8 @@ const autoActions = z.array(formAutoActionSchema).max(FORM_LIMITS.AUTO_ACTIONS_M
 
 /** Revisão pela equipe na própria mensagem: Aprovar, Recusar, Pedir mais informações. */
 export const formReviewSchema = z.object({
-  /** Quem pode decidir (basta um destes cargos). */
-  reviewerRoleIds: z.array(snowflakeSchema).min(1).max(FORM_LIMITS.REVIEWER_ROLES_MAX),
+  /** Quem pode decidir (basta um destes cargos). Vazio: só quem tem Gerenciar servidor. */
+  reviewerRoleIds: z.array(snowflakeSchema).max(FORM_LIMITS.REVIEWER_ROLES_MAX),
   /** Avisa o membro por DM da decisão (DM fechada: segue sem avisar). */
   notifyMember: z.boolean().default(true),
 });

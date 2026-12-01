@@ -164,6 +164,12 @@ describe('revisão e ações (0.17.0)', () => {
     if (r.success) expect(r.data.review?.notifyMember).toBe(true);
   });
 
+  // teste às cegas da fase 2: o dono sozinho quer decidir sem criar cargo. Quebra se a
+  // revisão voltar a exigir cargo.
+  it('revisão sem cargo vale: só quem tem Gerenciar servidor decide', () => {
+    expect(formSchema.safeParse(form({ review: { reviewerRoleIds: [] } })).success).toBe(true);
+  });
+
   it('formulário da 0.16 continua valendo, sem revisão nem ações', () => {
     expect(formSchema.safeParse(form()).success).toBe(true);
   });
@@ -171,7 +177,6 @@ describe('revisão e ações (0.17.0)', () => {
   it.each([
     ['aprovar sem revisão', { onApprove: [{ type: 'add_role', roleId: ROLE }] }],
     ['recusar sem revisão', { onReject: [{ type: 'add_role', roleId: ROLE }] }],
-    ['revisão sem cargo', { review: { reviewerRoleIds: [] } }],
     ['revisão com 11 cargos', { review: { reviewerRoleIds: Array.from({ length: 11 }, (_, i) => `5234567890123456${10 + i}`) } }],
     ['dois tickets na mesma lista', { review, onApprove: [{ type: 'open_ticket', categoryId: 'a' }, { type: 'open_ticket', categoryId: 'b' }] }],
     ['ticket ao enviar e ao aprovar', { review, onSubmit: [{ type: 'open_ticket', categoryId: 'a' }], onApprove: [{ type: 'open_ticket', categoryId: 'b' }] }],

@@ -751,8 +751,8 @@ var formAutoActionSchema = z7.discriminatedUnion("type", [
 ]);
 var autoActions = z7.array(formAutoActionSchema).max(FORM_LIMITS.AUTO_ACTIONS_MAX);
 var formReviewSchema = z7.object({
-  /** Quem pode decidir (basta um destes cargos). */
-  reviewerRoleIds: z7.array(snowflakeSchema).min(1).max(FORM_LIMITS.REVIEWER_ROLES_MAX),
+  /** Quem pode decidir (basta um destes cargos). Vazio: só quem tem Gerenciar servidor. */
+  reviewerRoleIds: z7.array(snowflakeSchema).max(FORM_LIMITS.REVIEWER_ROLES_MAX),
   /** Avisa o membro por DM da decisão (DM fechada: segue sem avisar). */
   notifyMember: z7.boolean().default(true)
 });

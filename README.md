@@ -143,7 +143,7 @@ depois que alguém configurar revisão ou ações (0.17.0), não volte o painel 
 
 ### Revisão e ações (v0.17.0)
 
-- `review`: `reviewerRoleIds` (1 a 10 cargos que decidem) e `notifyMember`
+- `review`: `reviewerRoleIds` (0 a 10 cargos que decidem; vazio, só quem tem Gerenciar servidor) e `notifyMember`
   (padrão `true`: DM ao membro com a decisão). A mensagem das respostas ganha
   Aprovar, Recusar e Pedir mais informações; o estado da revisão fica na própria
   mensagem, nunca no banco.
