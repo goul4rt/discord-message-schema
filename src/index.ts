@@ -133,6 +133,7 @@ export {
   formsConfigSchema,
   formAutoActionSchema,
   formReviewSchema,
+  FORM_DECISION_TAG_KEYS,
   type FormAutoAction,
   type FormReview,
   type Form,

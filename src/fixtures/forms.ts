@@ -59,6 +59,24 @@ export const VALID_FORMS = [
       onReject: [{ type: 'remove_role', roleId: '423456789012345678' }],
     },
   },
+  {
+    name: 'post em fórum com tags que acompanham a decisão (0.18.0)',
+    form: {
+      id: 'recrutamento',
+      name: 'Recrutamento',
+      title: 'Recrutamento',
+      fields: [{ id: 'porque', type: 'text', label: 'Por que quer entrar?', style: 'paragraph' }],
+      destination: {
+        type: 'forum',
+        channelId: '323456789012345678',
+        tagIds: ['623456789012345678'],
+        pendingTagId: '623456789012345679',
+        approvedTagId: '623456789012345680',
+        rejectedTagId: '623456789012345681',
+      },
+      review: { reviewerRoleIds: [] },
+    },
+  },
 ] as const;
 
 export const INVALID_FORMS = [

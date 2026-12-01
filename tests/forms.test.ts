@@ -188,3 +188,55 @@ describe('revisão e ações (0.17.0)', () => {
     expect(formSchema.safeParse(form(extra)).success).toBe(false);
   });
 });
+
+// 0.18.0: tags do fórum que acompanham a decisão (#534, item I). Quebra se o contrato
+// deixar salvar uma combinação que o post não comporta (mais de 5 tags quando a tag
+// de decisão entra) ou em que a troca de tag tiraria uma tag fixa do envio.
+describe('tags na decisão (0.18.0)', () => {
+  const review = { reviewerRoleIds: [] };
+  const tag = (n: number): string => `6234567890123456${10 + n}`;
+  const forum = (extra: Record<string, unknown>) => ({
+    destination: { type: 'forum', channelId: CHANNEL, ...extra },
+  });
+
+  it('aceita aguardando, aprovado e recusado com a revisão ligada, ao lado de 4 tags do envio', () => {
+    const r = formSchema.safeParse(
+      form({
+        review,
+        ...forum({
+          tagIds: [tag(0), tag(1), tag(2), tag(3)],
+          pendingTagId: tag(4),
+          approvedTagId: tag(5),
+          rejectedTagId: tag(6),
+        }),
+      })
+    );
+    expect(r.success, JSON.stringify(r.success ? null : r.error.issues)).toBe(true);
+    // as três chegam ao bot (não somem no parse)
+    if (r.success) {
+      expect(r.data.destination).toMatchObject({ pendingTagId: tag(4), approvedTagId: tag(5), rejectedTagId: tag(6) });
+    }
+  });
+
+  it('uma tag só de decisão também vale (só a de aprovado)', () => {
+    expect(formSchema.safeParse(form({ review, ...forum({ approvedTagId: tag(5) }) })).success).toBe(true);
+  });
+
+  it.each([
+    ['tag de decisão sem revisão', forum({ pendingTagId: tag(4) })],
+    ['aguardando igual a aprovado', { review, ...forum({ pendingTagId: tag(4), approvedTagId: tag(4) }) }],
+    ['aprovado igual a recusado', { review, ...forum({ approvedTagId: tag(5), rejectedTagId: tag(5) }) }],
+    ['tag de decisão que também é do envio', { review, ...forum({ tagIds: [tag(0)], rejectedTagId: tag(0) }) }],
+    [
+      '5 tags do envio e uma de decisão (passaria de 5 no post)',
+      { review, ...forum({ tagIds: [0, 1, 2, 3, 4].map(tag), approvedTagId: tag(5) }) },
+    ],
+  ])('recusa %s', (_n, extra) => {
+    expect(formSchema.safeParse(form(extra)).success).toBe(false);
+  });
+
+  it('o erro aponta para o campo da tag', () => {
+    const r = formSchema.safeParse(form({ review, ...forum({ pendingTagId: tag(4), approvedTagId: tag(4) }) }));
+    expect(r.success ? [] : r.error.issues.map((i) => i.path.join('.'))).toContain('destination.approvedTagId');
+  });
+});

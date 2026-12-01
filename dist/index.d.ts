@@ -2793,7 +2793,12 @@ declare const formDestinationSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     type: z.ZodLiteral<"forum">;
     channelId: z.ZodString;
     tagIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    pendingTagId: z.ZodOptional<z.ZodString>;
+    approvedTagId: z.ZodOptional<z.ZodString>;
+    rejectedTagId: z.ZodOptional<z.ZodString>;
 }, z.core.$strip>], "type">;
+/** Campos de `destination` (fórum) com as tags de decisão, na ordem em que aparecem. */
+declare const FORM_DECISION_TAG_KEYS: readonly ["pendingTagId", "approvedTagId", "rejectedTagId"];
 /**
  * Ação automática (0.17.0) sobre quem enviou: dar ou tirar um cargo (com a
  * hierarquia conferida pelo bot e por quem configura), ou abrir um ticket na
@@ -2948,6 +2953,9 @@ declare const formSchema: z.ZodObject<{
         type: z.ZodLiteral<"forum">;
         channelId: z.ZodString;
         tagIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
+        pendingTagId: z.ZodOptional<z.ZodString>;
+        approvedTagId: z.ZodOptional<z.ZodString>;
+        rejectedTagId: z.ZodOptional<z.ZodString>;
     }, z.core.$strip>], "type">;
     mentionRoleIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
     confirmation: z.ZodOptional<z.ZodString>;
@@ -3126,6 +3134,9 @@ declare const formsConfigSchema: z.ZodObject<{
             type: z.ZodLiteral<"forum">;
             channelId: z.ZodString;
             tagIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
+            pendingTagId: z.ZodOptional<z.ZodString>;
+            approvedTagId: z.ZodOptional<z.ZodString>;
+            rejectedTagId: z.ZodOptional<z.ZodString>;
         }, z.core.$strip>], "type">;
         mentionRoleIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
         confirmation: z.ZodOptional<z.ZodString>;
@@ -3191,4 +3202,4 @@ type FormsConfig = z.infer<typeof formsConfigSchema>;
 type FormAutoAction = z.infer<typeof formAutoActionSchema>;
 type FormReview = z.infer<typeof formReviewSchema>;
 
-export { ACTION_SLOT_URL, type ActionRow, type AllowedMentions, type ComponentV2, type Container, ERROR_CODES, type Embed, type EmbedField, type Emoji, FORM_INPUT_TYPES, FORM_LIMITS, type Form, type FormAction, type FormAutoAction, type FormDestination, type FormField, type FormFieldType, type FormInputField, type FormOption, type FormReview, type FormsConfig, type InteractivePanel, type InteractivePanelsConfig, LIMITS, type Limits, type LinkButton, type MediaGallery, type MediaItem, type Message, type MessageComponent, PLACEHOLDERS, PLACEHOLDER_PATTERN, type PanelAction, type PanelButton, type PanelComponent, type PanelGate, type PanelSelect, type PlaceholderKey, ROLE_ACTION_REMOVE_MAX, type Section, type SendErrorCode, type SendMessageRequest, type SendMessageResponse, type Separator, type TagLossDm, type TextDisplay, type Thumbnail, type TimestampStyle, actionButtonSchema, actionRowSchema, actionSlotIds, allowedMentionsSchema, componentSchema, componentV2Schema, componentsV2TotalChars, containerSchema, containerSubComponentSchema, containsPlaceholder, countComponentsV2, countPanelAutomationComponents, countPanelAutomationRows, discordTimestamp, embedFieldSchema, embedSchema, embedTotalChars, emojiSchema, formActionSchema, formAutoActionSchema, formAvailabilitySchema, formChannelFieldSchema, formCheckboxFieldSchema, formCheckboxesFieldSchema, formDestinationSchema, formFieldSchema, formFileFieldSchema, formIdSchema, formLimitsSchema, formMentionableFieldSchema, formOptionSchema, formRadioFieldSchema, formReviewSchema, formRoleFieldSchema, formSchema, formSelectFieldSchema, formTextBlockSchema, formTextFieldSchema, formUserFieldSchema, formsConfigSchema, interactivePanelSchema, interactivePanelsConfigSchema, isComponentV2, linkButtonSchema, mediaGallerySchema, mediaItemSchema, messageSchema, panelActionSchema, panelButtonSchema, panelComponentSchema, panelGateSchema, panelSelectOptionSchema, panelSelectSchema, resolvePlaceholders, sectionSchema, selectMenuSchema, selectOptionSchema, sendErrorSchema, sendMessageRequestSchema, sendMessageResponseSchema, separatorSchema, snowflakeSchema, tagLossDmSchema, textDisplaySchema, thumbnailSchema, timePlaceholderValues, urlSchema, usernameSchema };
+export { ACTION_SLOT_URL, type ActionRow, type AllowedMentions, type ComponentV2, type Container, ERROR_CODES, type Embed, type EmbedField, type Emoji, FORM_DECISION_TAG_KEYS, FORM_INPUT_TYPES, FORM_LIMITS, type Form, type FormAction, type FormAutoAction, type FormDestination, type FormField, type FormFieldType, type FormInputField, type FormOption, type FormReview, type FormsConfig, type InteractivePanel, type InteractivePanelsConfig, LIMITS, type Limits, type LinkButton, type MediaGallery, type MediaItem, type Message, type MessageComponent, PLACEHOLDERS, PLACEHOLDER_PATTERN, type PanelAction, type PanelButton, type PanelComponent, type PanelGate, type PanelSelect, type PlaceholderKey, ROLE_ACTION_REMOVE_MAX, type Section, type SendErrorCode, type SendMessageRequest, type SendMessageResponse, type Separator, type TagLossDm, type TextDisplay, type Thumbnail, type TimestampStyle, actionButtonSchema, actionRowSchema, actionSlotIds, allowedMentionsSchema, componentSchema, componentV2Schema, componentsV2TotalChars, containerSchema, containerSubComponentSchema, containsPlaceholder, countComponentsV2, countPanelAutomationComponents, countPanelAutomationRows, discordTimestamp, embedFieldSchema, embedSchema, embedTotalChars, emojiSchema, formActionSchema, formAutoActionSchema, formAvailabilitySchema, formChannelFieldSchema, formCheckboxFieldSchema, formCheckboxesFieldSchema, formDestinationSchema, formFieldSchema, formFileFieldSchema, formIdSchema, formLimitsSchema, formMentionableFieldSchema, formOptionSchema, formRadioFieldSchema, formReviewSchema, formRoleFieldSchema, formSchema, formSelectFieldSchema, formTextBlockSchema, formTextFieldSchema, formUserFieldSchema, formsConfigSchema, interactivePanelSchema, interactivePanelsConfigSchema, isComponentV2, linkButtonSchema, mediaGallerySchema, mediaItemSchema, messageSchema, panelActionSchema, panelButtonSchema, panelComponentSchema, panelGateSchema, panelSelectOptionSchema, panelSelectSchema, resolvePlaceholders, sectionSchema, selectMenuSchema, selectOptionSchema, sendErrorSchema, sendMessageRequestSchema, sendMessageResponseSchema, separatorSchema, snowflakeSchema, tagLossDmSchema, textDisplaySchema, thumbnailSchema, timePlaceholderValues, urlSchema, usernameSchema };

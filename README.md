@@ -156,6 +156,18 @@ depois que alguém configurar revisão ou ações (0.17.0), não volte o painel 
 - Um bot 0.16 ignora `review` e as ações (as respostas só chegam) e recusa o
   formulário com destino `forum`. Por isso o bot sobe antes do painel.
 
+### Tags na decisão (v0.18.0)
+
+- `destination` em fórum ganha `pendingTagId`, `approvedTagId` e
+  `rejectedTagId` (opcionais, uma tag do fórum cada; `FORM_DECISION_TAG_KEYS`).
+  Exigem `review`. O post nasce com `tagIds` + `pendingTagId`; ao aprovar ou
+  recusar, o bot tira as tags de decisão e põe a da decisão tomada, mantendo as
+  outras. "Pedir mais informações" não mexe em tag.
+- As três são diferentes entre si e de fora de `tagIds`. O post tem no máximo uma
+  tag de decisão por vez: com qualquer uma definida, `tagIds` cabe em 4.
+- Um bot 0.17 remove as três no parse: o post nasce só com `tagIds` e a decisão
+  não troca tag. Por isso o bot sobe antes do painel.
+
 Compatibilidade: um bot ou painel com a 0.15 recusa a ação `form` no parse,
 porque o `kind` é desconhecido. Por isso o bot sobe antes do painel. Um painel
 que nunca salvou um formulário não muda nada.

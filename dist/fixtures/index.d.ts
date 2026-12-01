@@ -803,6 +803,30 @@ declare const VALID_FORMS: readonly [{
             readonly roleId: "423456789012345678";
         }];
     };
+}, {
+    readonly name: "post em fórum com tags que acompanham a decisão (0.18.0)";
+    readonly form: {
+        readonly id: "recrutamento";
+        readonly name: "Recrutamento";
+        readonly title: "Recrutamento";
+        readonly fields: readonly [{
+            readonly id: "porque";
+            readonly type: "text";
+            readonly label: "Por que quer entrar?";
+            readonly style: "paragraph";
+        }];
+        readonly destination: {
+            readonly type: "forum";
+            readonly channelId: "323456789012345678";
+            readonly tagIds: readonly ["623456789012345678"];
+            readonly pendingTagId: "623456789012345679";
+            readonly approvedTagId: "623456789012345680";
+            readonly rejectedTagId: "623456789012345681";
+        };
+        readonly review: {
+            readonly reviewerRoleIds: readonly [];
+        };
+    };
 }];
 declare const INVALID_FORMS: readonly [{
     readonly name: "título acima de 45 caracteres";

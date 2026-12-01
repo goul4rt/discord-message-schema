@@ -251,8 +251,22 @@ export const formDestinationSchema = z.discriminatedUnion('type', [
     type: z.literal('forum'),
     channelId: snowflakeSchema,
     tagIds: z.array(snowflakeSchema).max(FORM_LIMITS.FORUM_TAGS_MAX).optional(),
+    /**
+     * Tags que acompanham a decisão (0.18.0, exigem `review`), uma tag do fórum cada.
+     * O post nasce com `tagIds` + `pendingTagId`; ao aprovar ou recusar, o bot tira as
+     * tags de decisão e põe a da decisão tomada, sem mexer nas outras. "Pedir mais
+     * informações" não mexe em tag. As três são diferentes entre si e de fora de
+     * `tagIds`, e o post tem no máximo uma delas por vez: com qualquer uma definida,
+     * `tagIds` + 1 cabe no teto de 5 do Discord.
+     */
+    pendingTagId: snowflakeSchema.optional(),
+    approvedTagId: snowflakeSchema.optional(),
+    rejectedTagId: snowflakeSchema.optional(),
   }),
 ]);
+
+/** Campos de `destination` (fórum) com as tags de decisão, na ordem em que aparecem. */
+export const FORM_DECISION_TAG_KEYS = ['pendingTagId', 'approvedTagId', 'rejectedTagId'] as const;
 
 /**
  * Ação automática (0.17.0) sobre quem enviou: dar ou tirar um cargo (com a
@@ -333,6 +347,28 @@ export const formSchema = z
     if (!f.review) {
       if (f.onApprove?.length) issue('ação ao aprovar sem revisão', 'onApprove');
       if (f.onReject?.length) issue('ação ao recusar sem revisão', 'onReject');
+    }
+    if (f.destination.type === 'forum') {
+      const d = f.destination;
+      const tagIssue = (message: string, key: string): void => {
+        ctx.addIssue({ code: 'custom', message, path: ['destination', key] });
+      };
+      const fixed = new Set(d.tagIds ?? []);
+      const seen = new Set<string>();
+      let decisionTags = 0;
+      for (const key of FORM_DECISION_TAG_KEYS) {
+        const id = d[key];
+        if (!id) continue;
+        decisionTags++;
+        if (!f.review) tagIssue('tag de decisão sem revisão', key);
+        else if (seen.has(id)) tagIssue('a mesma tag em duas decisões', key);
+        else if (fixed.has(id)) tagIssue('tag de decisão que também é do envio', key);
+        seen.add(id);
+      }
+      // no post fica no máximo uma tag de decisão por vez (aguardando, depois a decisão)
+      if (decisionTags > 0 && fixed.size + 1 > FORM_LIMITS.FORUM_TAGS_MAX) {
+        tagIssue('tags do envio mais a de decisão passam de 5', 'tagIds');
+      }
     }
     const lists = [
       ['onSubmit', f.onSubmit],

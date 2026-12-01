@@ -741,9 +741,21 @@ var formDestinationSchema = z7.discriminatedUnion("type", [
   z7.object({
     type: z7.literal("forum"),
     channelId: snowflakeSchema,
-    tagIds: z7.array(snowflakeSchema).max(FORM_LIMITS.FORUM_TAGS_MAX).optional()
+    tagIds: z7.array(snowflakeSchema).max(FORM_LIMITS.FORUM_TAGS_MAX).optional(),
+    /**
+     * Tags que acompanham a decisão (0.18.0, exigem `review`), uma tag do fórum cada.
+     * O post nasce com `tagIds` + `pendingTagId`; ao aprovar ou recusar, o bot tira as
+     * tags de decisão e põe a da decisão tomada, sem mexer nas outras. "Pedir mais
+     * informações" não mexe em tag. As três são diferentes entre si e de fora de
+     * `tagIds`, e o post tem no máximo uma delas por vez: com qualquer uma definida,
+     * `tagIds` + 1 cabe no teto de 5 do Discord.
+     */
+    pendingTagId: snowflakeSchema.optional(),
+    approvedTagId: snowflakeSchema.optional(),
+    rejectedTagId: snowflakeSchema.optional()
   })
 ]);
+var FORM_DECISION_TAG_KEYS = ["pendingTagId", "approvedTagId", "rejectedTagId"];
 var formAutoActionSchema = z7.discriminatedUnion("type", [
   z7.object({ type: z7.literal("add_role"), roleId: snowflakeSchema }),
   z7.object({ type: z7.literal("remove_role"), roleId: snowflakeSchema }),
@@ -807,6 +819,27 @@ var formSchema = z7.object({
   if (!f.review) {
     if (f.onApprove?.length) issue("a\xE7\xE3o ao aprovar sem revis\xE3o", "onApprove");
     if (f.onReject?.length) issue("a\xE7\xE3o ao recusar sem revis\xE3o", "onReject");
+  }
+  if (f.destination.type === "forum") {
+    const d = f.destination;
+    const tagIssue = (message, key) => {
+      ctx.addIssue({ code: "custom", message, path: ["destination", key] });
+    };
+    const fixed = new Set(d.tagIds ?? []);
+    const seen = /* @__PURE__ */ new Set();
+    let decisionTags = 0;
+    for (const key of FORM_DECISION_TAG_KEYS) {
+      const id = d[key];
+      if (!id) continue;
+      decisionTags++;
+      if (!f.review) tagIssue("tag de decis\xE3o sem revis\xE3o", key);
+      else if (seen.has(id)) tagIssue("a mesma tag em duas decis\xF5es", key);
+      else if (fixed.has(id)) tagIssue("tag de decis\xE3o que tamb\xE9m \xE9 do envio", key);
+      seen.add(id);
+    }
+    if (decisionTags > 0 && fixed.size + 1 > FORM_LIMITS.FORUM_TAGS_MAX) {
+      tagIssue("tags do envio mais a de decis\xE3o passam de 5", "tagIds");
+    }
   }
   const lists = [
     ["onSubmit", f.onSubmit],
@@ -1210,6 +1243,7 @@ var eventDropsConfigSchema = z9.object({
 export {
   ACTION_SLOT_URL,
   ERROR_CODES,
+  FORM_DECISION_TAG_KEYS,
   FORM_INPUT_TYPES,
   FORM_LIMITS,
   LIMITS,
