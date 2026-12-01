@@ -1366,10 +1366,13 @@ declare const panelGateSchema: z.ZodObject<{
     }, z.core.$strip>], "kind">>;
     denyMessage: z.ZodOptional<z.ZodString>;
 }, z.core.$strip>;
+/** Teto de cargos que uma ação de cargo tira ao dar (troca: dá A, tira B). */
+declare const ROLE_ACTION_REMOVE_MAX = 5;
 declare const panelActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     kind: z.ZodLiteral<"reply_text">;
     text: z.ZodString;
     ephemeral: z.ZodDefault<z.ZodBoolean>;
+    dm: z.ZodOptional<z.ZodBoolean>;
 }, z.core.$strip>, z.ZodObject<{
     kind: z.ZodLiteral<"role">;
     roleId: z.ZodString;
@@ -1381,14 +1384,17 @@ declare const panelActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     exclusive: z.ZodOptional<z.ZodBoolean>;
     messageOnAdd: z.ZodOptional<z.ZodString>;
     messageOnRemove: z.ZodOptional<z.ZodString>;
+    removeRoleIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
 }, z.core.$strip>, z.ZodObject<{
     kind: z.ZodLiteral<"saved_msg">;
     customResponseId: z.ZodString;
     ephemeral: z.ZodDefault<z.ZodBoolean>;
+    dm: z.ZodOptional<z.ZodBoolean>;
 }, z.core.$strip>, z.ZodObject<{
     kind: z.ZodLiteral<"saved_message">;
     savedMessageId: z.ZodString;
     ephemeral: z.ZodDefault<z.ZodBoolean>;
+    dm: z.ZodOptional<z.ZodBoolean>;
 }, z.core.$strip>, z.ZodObject<{
     kind: z.ZodLiteral<"ticket_open">;
     categoryId: z.ZodString;
@@ -1424,6 +1430,7 @@ declare const panelButtonSchema: z.ZodObject<{
         kind: z.ZodLiteral<"reply_text">;
         text: z.ZodString;
         ephemeral: z.ZodDefault<z.ZodBoolean>;
+        dm: z.ZodOptional<z.ZodBoolean>;
     }, z.core.$strip>, z.ZodObject<{
         kind: z.ZodLiteral<"role">;
         roleId: z.ZodString;
@@ -1435,14 +1442,17 @@ declare const panelButtonSchema: z.ZodObject<{
         exclusive: z.ZodOptional<z.ZodBoolean>;
         messageOnAdd: z.ZodOptional<z.ZodString>;
         messageOnRemove: z.ZodOptional<z.ZodString>;
+        removeRoleIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
     }, z.core.$strip>, z.ZodObject<{
         kind: z.ZodLiteral<"saved_msg">;
         customResponseId: z.ZodString;
         ephemeral: z.ZodDefault<z.ZodBoolean>;
+        dm: z.ZodOptional<z.ZodBoolean>;
     }, z.core.$strip>, z.ZodObject<{
         kind: z.ZodLiteral<"saved_message">;
         savedMessageId: z.ZodString;
         ephemeral: z.ZodDefault<z.ZodBoolean>;
+        dm: z.ZodOptional<z.ZodBoolean>;
     }, z.core.$strip>, z.ZodObject<{
         kind: z.ZodLiteral<"ticket_open">;
         categoryId: z.ZodString;
@@ -1473,6 +1483,7 @@ declare const panelSelectOptionSchema: z.ZodObject<{
         kind: z.ZodLiteral<"reply_text">;
         text: z.ZodString;
         ephemeral: z.ZodDefault<z.ZodBoolean>;
+        dm: z.ZodOptional<z.ZodBoolean>;
     }, z.core.$strip>, z.ZodObject<{
         kind: z.ZodLiteral<"role">;
         roleId: z.ZodString;
@@ -1484,14 +1495,17 @@ declare const panelSelectOptionSchema: z.ZodObject<{
         exclusive: z.ZodOptional<z.ZodBoolean>;
         messageOnAdd: z.ZodOptional<z.ZodString>;
         messageOnRemove: z.ZodOptional<z.ZodString>;
+        removeRoleIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
     }, z.core.$strip>, z.ZodObject<{
         kind: z.ZodLiteral<"saved_msg">;
         customResponseId: z.ZodString;
         ephemeral: z.ZodDefault<z.ZodBoolean>;
+        dm: z.ZodOptional<z.ZodBoolean>;
     }, z.core.$strip>, z.ZodObject<{
         kind: z.ZodLiteral<"saved_message">;
         savedMessageId: z.ZodString;
         ephemeral: z.ZodDefault<z.ZodBoolean>;
+        dm: z.ZodOptional<z.ZodBoolean>;
     }, z.core.$strip>, z.ZodObject<{
         kind: z.ZodLiteral<"ticket_open">;
         categoryId: z.ZodString;
@@ -1527,6 +1541,7 @@ declare const panelSelectSchema: z.ZodObject<{
             kind: z.ZodLiteral<"reply_text">;
             text: z.ZodString;
             ephemeral: z.ZodDefault<z.ZodBoolean>;
+            dm: z.ZodOptional<z.ZodBoolean>;
         }, z.core.$strip>, z.ZodObject<{
             kind: z.ZodLiteral<"role">;
             roleId: z.ZodString;
@@ -1538,14 +1553,17 @@ declare const panelSelectSchema: z.ZodObject<{
             exclusive: z.ZodOptional<z.ZodBoolean>;
             messageOnAdd: z.ZodOptional<z.ZodString>;
             messageOnRemove: z.ZodOptional<z.ZodString>;
+            removeRoleIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
         }, z.core.$strip>, z.ZodObject<{
             kind: z.ZodLiteral<"saved_msg">;
             customResponseId: z.ZodString;
             ephemeral: z.ZodDefault<z.ZodBoolean>;
+            dm: z.ZodOptional<z.ZodBoolean>;
         }, z.core.$strip>, z.ZodObject<{
             kind: z.ZodLiteral<"saved_message">;
             savedMessageId: z.ZodString;
             ephemeral: z.ZodDefault<z.ZodBoolean>;
+            dm: z.ZodOptional<z.ZodBoolean>;
         }, z.core.$strip>, z.ZodObject<{
             kind: z.ZodLiteral<"ticket_open">;
             categoryId: z.ZodString;
@@ -1583,6 +1601,7 @@ declare const panelComponentSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
         kind: z.ZodLiteral<"reply_text">;
         text: z.ZodString;
         ephemeral: z.ZodDefault<z.ZodBoolean>;
+        dm: z.ZodOptional<z.ZodBoolean>;
     }, z.core.$strip>, z.ZodObject<{
         kind: z.ZodLiteral<"role">;
         roleId: z.ZodString;
@@ -1594,14 +1613,17 @@ declare const panelComponentSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
         exclusive: z.ZodOptional<z.ZodBoolean>;
         messageOnAdd: z.ZodOptional<z.ZodString>;
         messageOnRemove: z.ZodOptional<z.ZodString>;
+        removeRoleIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
     }, z.core.$strip>, z.ZodObject<{
         kind: z.ZodLiteral<"saved_msg">;
         customResponseId: z.ZodString;
         ephemeral: z.ZodDefault<z.ZodBoolean>;
+        dm: z.ZodOptional<z.ZodBoolean>;
     }, z.core.$strip>, z.ZodObject<{
         kind: z.ZodLiteral<"saved_message">;
         savedMessageId: z.ZodString;
         ephemeral: z.ZodDefault<z.ZodBoolean>;
+        dm: z.ZodOptional<z.ZodBoolean>;
     }, z.core.$strip>, z.ZodObject<{
         kind: z.ZodLiteral<"ticket_open">;
         categoryId: z.ZodString;
@@ -1636,6 +1658,7 @@ declare const panelComponentSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
             kind: z.ZodLiteral<"reply_text">;
             text: z.ZodString;
             ephemeral: z.ZodDefault<z.ZodBoolean>;
+            dm: z.ZodOptional<z.ZodBoolean>;
         }, z.core.$strip>, z.ZodObject<{
             kind: z.ZodLiteral<"role">;
             roleId: z.ZodString;
@@ -1647,14 +1670,17 @@ declare const panelComponentSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
             exclusive: z.ZodOptional<z.ZodBoolean>;
             messageOnAdd: z.ZodOptional<z.ZodString>;
             messageOnRemove: z.ZodOptional<z.ZodString>;
+            removeRoleIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
         }, z.core.$strip>, z.ZodObject<{
             kind: z.ZodLiteral<"saved_msg">;
             customResponseId: z.ZodString;
             ephemeral: z.ZodDefault<z.ZodBoolean>;
+            dm: z.ZodOptional<z.ZodBoolean>;
         }, z.core.$strip>, z.ZodObject<{
             kind: z.ZodLiteral<"saved_message">;
             savedMessageId: z.ZodString;
             ephemeral: z.ZodDefault<z.ZodBoolean>;
+            dm: z.ZodOptional<z.ZodBoolean>;
         }, z.core.$strip>, z.ZodObject<{
             kind: z.ZodLiteral<"ticket_open">;
             categoryId: z.ZodString;
@@ -1944,6 +1970,7 @@ declare const interactivePanelSchema: z.ZodObject<{
             kind: z.ZodLiteral<"reply_text">;
             text: z.ZodString;
             ephemeral: z.ZodDefault<z.ZodBoolean>;
+            dm: z.ZodOptional<z.ZodBoolean>;
         }, z.core.$strip>, z.ZodObject<{
             kind: z.ZodLiteral<"role">;
             roleId: z.ZodString;
@@ -1955,14 +1982,17 @@ declare const interactivePanelSchema: z.ZodObject<{
             exclusive: z.ZodOptional<z.ZodBoolean>;
             messageOnAdd: z.ZodOptional<z.ZodString>;
             messageOnRemove: z.ZodOptional<z.ZodString>;
+            removeRoleIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
         }, z.core.$strip>, z.ZodObject<{
             kind: z.ZodLiteral<"saved_msg">;
             customResponseId: z.ZodString;
             ephemeral: z.ZodDefault<z.ZodBoolean>;
+            dm: z.ZodOptional<z.ZodBoolean>;
         }, z.core.$strip>, z.ZodObject<{
             kind: z.ZodLiteral<"saved_message">;
             savedMessageId: z.ZodString;
             ephemeral: z.ZodDefault<z.ZodBoolean>;
+            dm: z.ZodOptional<z.ZodBoolean>;
         }, z.core.$strip>, z.ZodObject<{
             kind: z.ZodLiteral<"ticket_open">;
             categoryId: z.ZodString;
@@ -1997,6 +2027,7 @@ declare const interactivePanelSchema: z.ZodObject<{
                 kind: z.ZodLiteral<"reply_text">;
                 text: z.ZodString;
                 ephemeral: z.ZodDefault<z.ZodBoolean>;
+                dm: z.ZodOptional<z.ZodBoolean>;
             }, z.core.$strip>, z.ZodObject<{
                 kind: z.ZodLiteral<"role">;
                 roleId: z.ZodString;
@@ -2008,14 +2039,17 @@ declare const interactivePanelSchema: z.ZodObject<{
                 exclusive: z.ZodOptional<z.ZodBoolean>;
                 messageOnAdd: z.ZodOptional<z.ZodString>;
                 messageOnRemove: z.ZodOptional<z.ZodString>;
+                removeRoleIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
             }, z.core.$strip>, z.ZodObject<{
                 kind: z.ZodLiteral<"saved_msg">;
                 customResponseId: z.ZodString;
                 ephemeral: z.ZodDefault<z.ZodBoolean>;
+                dm: z.ZodOptional<z.ZodBoolean>;
             }, z.core.$strip>, z.ZodObject<{
                 kind: z.ZodLiteral<"saved_message">;
                 savedMessageId: z.ZodString;
                 ephemeral: z.ZodDefault<z.ZodBoolean>;
+                dm: z.ZodOptional<z.ZodBoolean>;
             }, z.core.$strip>, z.ZodObject<{
                 kind: z.ZodLiteral<"ticket_open">;
                 categoryId: z.ZodString;
@@ -2289,6 +2323,7 @@ declare const interactivePanelsConfigSchema: z.ZodObject<{
                 kind: z.ZodLiteral<"reply_text">;
                 text: z.ZodString;
                 ephemeral: z.ZodDefault<z.ZodBoolean>;
+                dm: z.ZodOptional<z.ZodBoolean>;
             }, z.core.$strip>, z.ZodObject<{
                 kind: z.ZodLiteral<"role">;
                 roleId: z.ZodString;
@@ -2300,14 +2335,17 @@ declare const interactivePanelsConfigSchema: z.ZodObject<{
                 exclusive: z.ZodOptional<z.ZodBoolean>;
                 messageOnAdd: z.ZodOptional<z.ZodString>;
                 messageOnRemove: z.ZodOptional<z.ZodString>;
+                removeRoleIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
             }, z.core.$strip>, z.ZodObject<{
                 kind: z.ZodLiteral<"saved_msg">;
                 customResponseId: z.ZodString;
                 ephemeral: z.ZodDefault<z.ZodBoolean>;
+                dm: z.ZodOptional<z.ZodBoolean>;
             }, z.core.$strip>, z.ZodObject<{
                 kind: z.ZodLiteral<"saved_message">;
                 savedMessageId: z.ZodString;
                 ephemeral: z.ZodDefault<z.ZodBoolean>;
+                dm: z.ZodOptional<z.ZodBoolean>;
             }, z.core.$strip>, z.ZodObject<{
                 kind: z.ZodLiteral<"ticket_open">;
                 categoryId: z.ZodString;
@@ -2342,6 +2380,7 @@ declare const interactivePanelsConfigSchema: z.ZodObject<{
                     kind: z.ZodLiteral<"reply_text">;
                     text: z.ZodString;
                     ephemeral: z.ZodDefault<z.ZodBoolean>;
+                    dm: z.ZodOptional<z.ZodBoolean>;
                 }, z.core.$strip>, z.ZodObject<{
                     kind: z.ZodLiteral<"role">;
                     roleId: z.ZodString;
@@ -2353,14 +2392,17 @@ declare const interactivePanelsConfigSchema: z.ZodObject<{
                     exclusive: z.ZodOptional<z.ZodBoolean>;
                     messageOnAdd: z.ZodOptional<z.ZodString>;
                     messageOnRemove: z.ZodOptional<z.ZodString>;
+                    removeRoleIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
                 }, z.core.$strip>, z.ZodObject<{
                     kind: z.ZodLiteral<"saved_msg">;
                     customResponseId: z.ZodString;
                     ephemeral: z.ZodDefault<z.ZodBoolean>;
+                    dm: z.ZodOptional<z.ZodBoolean>;
                 }, z.core.$strip>, z.ZodObject<{
                     kind: z.ZodLiteral<"saved_message">;
                     savedMessageId: z.ZodString;
                     ephemeral: z.ZodDefault<z.ZodBoolean>;
+                    dm: z.ZodOptional<z.ZodBoolean>;
                 }, z.core.$strip>, z.ZodObject<{
                     kind: z.ZodLiteral<"ticket_open">;
                     categoryId: z.ZodString;
@@ -2378,4 +2420,4 @@ type PanelSelect = z.infer<typeof panelSelectSchema>;
 type InteractivePanel = z.infer<typeof interactivePanelSchema>;
 type InteractivePanelsConfig = z.infer<typeof interactivePanelsConfigSchema>;
 
-export { ACTION_SLOT_URL, type ActionRow, type AllowedMentions, type ComponentV2, type Container, ERROR_CODES, type Embed, type EmbedField, type Emoji, type InteractivePanel, type InteractivePanelsConfig, LIMITS, type Limits, type LinkButton, type MediaGallery, type MediaItem, type Message, type MessageComponent, PLACEHOLDERS, PLACEHOLDER_PATTERN, type PanelAction, type PanelButton, type PanelComponent, type PanelGate, type PanelSelect, type PlaceholderKey, type Section, type SendErrorCode, type SendMessageRequest, type SendMessageResponse, type Separator, type TagLossDm, type TextDisplay, type Thumbnail, type TimestampStyle, actionButtonSchema, actionRowSchema, actionSlotIds, allowedMentionsSchema, componentSchema, componentV2Schema, componentsV2TotalChars, containerSchema, containerSubComponentSchema, containsPlaceholder, countComponentsV2, countPanelAutomationComponents, countPanelAutomationRows, discordTimestamp, embedFieldSchema, embedSchema, embedTotalChars, emojiSchema, interactivePanelSchema, interactivePanelsConfigSchema, isComponentV2, linkButtonSchema, mediaGallerySchema, mediaItemSchema, messageSchema, panelActionSchema, panelButtonSchema, panelComponentSchema, panelGateSchema, panelSelectOptionSchema, panelSelectSchema, resolvePlaceholders, sectionSchema, selectMenuSchema, selectOptionSchema, sendErrorSchema, sendMessageRequestSchema, sendMessageResponseSchema, separatorSchema, snowflakeSchema, tagLossDmSchema, textDisplaySchema, thumbnailSchema, timePlaceholderValues, urlSchema, usernameSchema };
+export { ACTION_SLOT_URL, type ActionRow, type AllowedMentions, type ComponentV2, type Container, ERROR_CODES, type Embed, type EmbedField, type Emoji, type InteractivePanel, type InteractivePanelsConfig, LIMITS, type Limits, type LinkButton, type MediaGallery, type MediaItem, type Message, type MessageComponent, PLACEHOLDERS, PLACEHOLDER_PATTERN, type PanelAction, type PanelButton, type PanelComponent, type PanelGate, type PanelSelect, type PlaceholderKey, ROLE_ACTION_REMOVE_MAX, type Section, type SendErrorCode, type SendMessageRequest, type SendMessageResponse, type Separator, type TagLossDm, type TextDisplay, type Thumbnail, type TimestampStyle, actionButtonSchema, actionRowSchema, actionSlotIds, allowedMentionsSchema, componentSchema, componentV2Schema, componentsV2TotalChars, containerSchema, containerSubComponentSchema, containsPlaceholder, countComponentsV2, countPanelAutomationComponents, countPanelAutomationRows, discordTimestamp, embedFieldSchema, embedSchema, embedTotalChars, emojiSchema, interactivePanelSchema, interactivePanelsConfigSchema, isComponentV2, linkButtonSchema, mediaGallerySchema, mediaItemSchema, messageSchema, panelActionSchema, panelButtonSchema, panelComponentSchema, panelGateSchema, panelSelectOptionSchema, panelSelectSchema, resolvePlaceholders, sectionSchema, selectMenuSchema, selectOptionSchema, sendErrorSchema, sendMessageRequestSchema, sendMessageResponseSchema, separatorSchema, snowflakeSchema, tagLossDmSchema, textDisplaySchema, thumbnailSchema, timePlaceholderValues, urlSchema, usernameSchema };

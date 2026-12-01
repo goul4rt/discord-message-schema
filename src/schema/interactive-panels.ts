@@ -39,27 +39,54 @@ export const replyTextActionSchema = z.object({
   kind: z.literal('reply_text'),
   text: z.string().min(1).max(2000),
   ephemeral: z.boolean().default(true),
+  /**
+   * Manda a resposta na DM de quem clicou, com o nome do servidor (0.15.0).
+   * DM fechada, limite de DMs ou resposta com botões/menus com ação: o bot
+   * responde só para quem clicou, no servidor, e diz por quê. Ausente = false.
+   */
+  dm: z.boolean().optional(),
 });
 
-export const roleActionSchema = z.object({
-  kind: z.literal('role'),
-  roleId: snowflakeSchema,
-  mode: z.enum(['toggle', 'add', 'remove']).default('toggle'),
-  /**
-   * Só um por vez: ao dar este cargo, o bot tira os outros cargos das ações
-   * `exclusive` do mesmo painel (ou da mesma resposta). Ex.: cores do nome.
-   */
-  exclusive: z.boolean().optional(),
-  /** Resposta ao dar o cargo; `{cargo}` vira o nome do cargo. Ausente = padrão do bot. */
-  messageOnAdd: z.string().max(2000).optional(),
-  /** Resposta ao tirar o cargo; `{cargo}` vira o nome do cargo. */
-  messageOnRemove: z.string().max(2000).optional(),
-});
+/** Teto de cargos que uma ação de cargo tira ao dar (troca: dá A, tira B). */
+export const ROLE_ACTION_REMOVE_MAX = 5;
+
+export const roleActionSchema = z
+  .object({
+    kind: z.literal('role'),
+    roleId: snowflakeSchema,
+    mode: z.enum(['toggle', 'add', 'remove']).default('toggle'),
+    /**
+     * Só um por vez: ao dar este cargo, o bot tira os outros cargos das ações
+     * `exclusive` do mesmo painel (ou da mesma resposta). Ex.: cores do nome.
+     */
+    exclusive: z.boolean().optional(),
+    /** Resposta ao dar o cargo; `{cargo}` vira o nome do cargo. Ausente = padrão do bot. */
+    messageOnAdd: z.string().max(2000).optional(),
+    /** Resposta ao tirar o cargo; `{cargo}` vira o nome do cargo. */
+    messageOnRemove: z.string().max(2000).optional(),
+    /**
+     * Troca (0.15.0): cargos que o bot tira quando DÁ `roleId` (ex.: tira "não
+     * verificado" ao dar "membro"). O bot dá primeiro e tira depois. `add` tira
+     * mesmo se a pessoa já tinha o cargo; `toggle` tira só ao dar e não devolve
+     * ao tirar; em `remove` não se aplica. Ausente = não tira nada.
+     */
+    removeRoleIds: z.array(snowflakeSchema).max(ROLE_ACTION_REMOVE_MAX).optional(),
+  })
+  .refine((a) => !a.removeRoleIds?.includes(a.roleId), {
+    message: 'o cargo dado não pode estar entre os cargos a tirar',
+    path: ['removeRoleIds'],
+  });
 
 export const savedMsgActionSchema = z.object({
   kind: z.literal('saved_msg'),
   customResponseId: z.string().min(1),
   ephemeral: z.boolean().default(true),
+  /**
+   * Manda a resposta na DM de quem clicou, com o nome do servidor (0.15.0).
+   * DM fechada, limite de DMs ou resposta com botões/menus com ação: o bot
+   * responde só para quem clicou, no servidor, e diz por quê. Ausente = false.
+   */
+  dm: z.boolean().optional(),
 });
 
 /** Responde com uma mensagem do criador de mensagens (tabela saved_messages). */
@@ -67,6 +94,12 @@ export const savedMessageActionSchema = z.object({
   kind: z.literal('saved_message'),
   savedMessageId: z.string().min(1),
   ephemeral: z.boolean().default(true),
+  /**
+   * Manda a resposta na DM de quem clicou, com o nome do servidor (0.15.0).
+   * DM fechada, limite de DMs ou resposta com botões/menus com ação: o bot
+   * responde só para quem clicou, no servidor, e diz por quê. Ausente = false.
+   */
+  dm: z.boolean().optional(),
 });
 
 /**

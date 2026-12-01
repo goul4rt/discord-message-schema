@@ -82,6 +82,7 @@ export {
   countPanelAutomationRows,
   countPanelAutomationComponents,
   ACTION_SLOT_URL,
+  ROLE_ACTION_REMOVE_MAX,
   actionSlotIds,
   type PanelGate,
   type TagLossDm,

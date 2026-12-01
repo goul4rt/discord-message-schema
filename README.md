@@ -87,6 +87,25 @@ Fixtures (subpath `/fixtures`): `EVENT_DROPS_HALLOWEEN_2026` (config crua),
 `EVENT_DROPS_HALLOWEEN_2026_PARSED` (saída do parse, com defaults) e
 `EVENT_DROPS_INVALID` (`{ name, config, expectPath }`).
 
+## Ações de botão: DM e troca de cargo (v0.15.0)
+
+Campos novos em `panelActionSchema`, todos opcionais e sem default: ausentes, o
+comportamento é o de antes. Um bot antigo descarta os campos no parse (zod
+`object` não estrito) e segue respondendo no servidor / só dando o cargo.
+
+- `dm?: boolean` em `reply_text`, `saved_msg` e `saved_message`: a resposta vai
+  para a DM de quem clicou, com o nome do servidor. Se não der (DM fechada,
+  limite de DMs por pessoa, resposta com botões/menus com ação), o bot responde
+  só para quem clicou, no servidor, e diz por quê.
+- `removeRoleIds?: string[]` em `role` (até `ROLE_ACTION_REMOVE_MAX` = 5): ao
+  **dar** `roleId`, o bot tira estes cargos (dá primeiro, tira depois). `add`
+  tira mesmo se a pessoa já tinha o cargo; `toggle` tira só ao dar e não
+  devolve ao tirar; em `remove` não se aplica. Não pode conter o próprio
+  `roleId` (issue em `['removeRoleIds']`).
+
+Fixtures (subpath `/fixtures`): `VALID_PANEL_ACTIONS` (formato até 0.14 e
+formato novo) e `INVALID_PANEL_ACTIONS`.
+
 ## Versionamento
 
 Tags semver (`v0.1.0`, ...). Consumidores fixam a tag no install. Mudança de

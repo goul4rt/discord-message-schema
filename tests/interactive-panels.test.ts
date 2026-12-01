@@ -281,3 +281,39 @@ describe('botões com lugar nos blocos não contam duas vezes (0.12.1)', () => {
     expect([...actionSlotIds(tree)].sort()).toEqual(['a', 'b']);
   });
 });
+
+describe('enviar por DM e troca de cargo (0.15.0)', () => {
+  const OTHER = '223456789012345678';
+
+  it('respostas aceitam dm; ausente = responde no servidor como antes', () => {
+    for (const action of [
+      { kind: 'reply_text', text: 'oi' },
+      { kind: 'saved_msg', customResponseId: 'cr1' },
+      { kind: 'saved_message', savedMessageId: 'sm1' },
+    ]) {
+      expect(panelActionSchema.parse({ ...action, dm: true })).toMatchObject({ dm: true });
+      expect(panelActionSchema.parse(action)).not.toHaveProperty('dm');
+    }
+  });
+
+  it('role aceita até 5 cargos a tirar ao dar', () => {
+    const five = Array.from({ length: 5 }, (_, i) => `3${i}3456789012345678`);
+    expect(panelActionSchema.parse({ kind: 'role', roleId: ROLE, removeRoleIds: five })).toMatchObject({
+      removeRoleIds: five,
+    });
+    expect(
+      panelActionSchema.safeParse({ kind: 'role', roleId: ROLE, removeRoleIds: [...five, OTHER] }).success,
+    ).toBe(false);
+    expect(panelActionSchema.parse({ kind: 'role', roleId: ROLE })).not.toHaveProperty('removeRoleIds');
+  });
+
+  it('role não aceita tirar o mesmo cargo que dá', () => {
+    const r = panelActionSchema.safeParse({ kind: 'role', roleId: ROLE, removeRoleIds: [OTHER, ROLE] });
+    expect(r.success).toBe(false);
+    if (!r.success) expect(r.error.issues[0]?.path).toEqual(['removeRoleIds']);
+  });
+
+  it('removeRoleIds só aceita ids de cargo', () => {
+    expect(panelActionSchema.safeParse({ kind: 'role', roleId: ROLE, removeRoleIds: ['abc'] }).success).toBe(false);
+  });
+});

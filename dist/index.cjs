@@ -28,6 +28,7 @@ __export(index_exports, {
   PLACEHOLDERS: () => PLACEHOLDERS,
   PLACEHOLDER_PATTERN: () => PLACEHOLDER_PATTERN,
   RARITIES: () => RARITIES,
+  ROLE_ACTION_REMOVE_MAX: () => ROLE_ACTION_REMOVE_MAX,
   actionButtonSchema: () => actionButtonSchema,
   actionRowSchema: () => actionRowSchema,
   actionSlotIds: () => actionSlotIds,
@@ -645,8 +646,15 @@ var panelGateSchema = import_zod7.z.object({
 var replyTextActionSchema = import_zod7.z.object({
   kind: import_zod7.z.literal("reply_text"),
   text: import_zod7.z.string().min(1).max(2e3),
-  ephemeral: import_zod7.z.boolean().default(true)
+  ephemeral: import_zod7.z.boolean().default(true),
+  /**
+   * Manda a resposta na DM de quem clicou, com o nome do servidor (0.15.0).
+   * DM fechada, limite de DMs ou resposta com botões/menus com ação: o bot
+   * responde só para quem clicou, no servidor, e diz por quê. Ausente = false.
+   */
+  dm: import_zod7.z.boolean().optional()
 });
+var ROLE_ACTION_REMOVE_MAX = 5;
 var roleActionSchema = import_zod7.z.object({
   kind: import_zod7.z.literal("role"),
   roleId: snowflakeSchema,
@@ -659,17 +667,39 @@ var roleActionSchema = import_zod7.z.object({
   /** Resposta ao dar o cargo; `{cargo}` vira o nome do cargo. Ausente = padrão do bot. */
   messageOnAdd: import_zod7.z.string().max(2e3).optional(),
   /** Resposta ao tirar o cargo; `{cargo}` vira o nome do cargo. */
-  messageOnRemove: import_zod7.z.string().max(2e3).optional()
+  messageOnRemove: import_zod7.z.string().max(2e3).optional(),
+  /**
+   * Troca (0.15.0): cargos que o bot tira quando DÁ `roleId` (ex.: tira "não
+   * verificado" ao dar "membro"). O bot dá primeiro e tira depois. `add` tira
+   * mesmo se a pessoa já tinha o cargo; `toggle` tira só ao dar e não devolve
+   * ao tirar; em `remove` não se aplica. Ausente = não tira nada.
+   */
+  removeRoleIds: import_zod7.z.array(snowflakeSchema).max(ROLE_ACTION_REMOVE_MAX).optional()
+}).refine((a) => !a.removeRoleIds?.includes(a.roleId), {
+  message: "o cargo dado n\xE3o pode estar entre os cargos a tirar",
+  path: ["removeRoleIds"]
 });
 var savedMsgActionSchema = import_zod7.z.object({
   kind: import_zod7.z.literal("saved_msg"),
   customResponseId: import_zod7.z.string().min(1),
-  ephemeral: import_zod7.z.boolean().default(true)
+  ephemeral: import_zod7.z.boolean().default(true),
+  /**
+   * Manda a resposta na DM de quem clicou, com o nome do servidor (0.15.0).
+   * DM fechada, limite de DMs ou resposta com botões/menus com ação: o bot
+   * responde só para quem clicou, no servidor, e diz por quê. Ausente = false.
+   */
+  dm: import_zod7.z.boolean().optional()
 });
 var savedMessageActionSchema = import_zod7.z.object({
   kind: import_zod7.z.literal("saved_message"),
   savedMessageId: import_zod7.z.string().min(1),
-  ephemeral: import_zod7.z.boolean().default(true)
+  ephemeral: import_zod7.z.boolean().default(true),
+  /**
+   * Manda a resposta na DM de quem clicou, com o nome do servidor (0.15.0).
+   * DM fechada, limite de DMs ou resposta com botões/menus com ação: o bot
+   * responde só para quem clicou, no servidor, e diz por quê. Ausente = false.
+   */
+  dm: import_zod7.z.boolean().optional()
 });
 var ticketOpenActionSchema = import_zod7.z.object({
   kind: import_zod7.z.literal("ticket_open"),
@@ -970,6 +1000,7 @@ var eventDropsConfigSchema = import_zod8.z.object({
   PLACEHOLDERS,
   PLACEHOLDER_PATTERN,
   RARITIES,
+  ROLE_ACTION_REMOVE_MAX,
   actionButtonSchema,
   actionRowSchema,
   actionSlotIds,

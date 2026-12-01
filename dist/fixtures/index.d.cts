@@ -581,4 +581,80 @@ declare const EVENT_DROPS_INVALID: {
     expectPath: (string | number)[];
 }[];
 
-export { EVENT_DROPS_HALLOWEEN_2026, EVENT_DROPS_HALLOWEEN_2026_PARSED, EVENT_DROPS_INVALID, INVALID_MESSAGES, INVALID_SEND_REQUESTS, VALID_MESSAGES, VALID_SEND_REQUESTS };
+/**
+ * Ações de botão/menu de painel (contrato). Os repos consumidores passam
+ * estas fixtures pelo `panelActionSchema` para detectar drift de versão:
+ * o formato de antes da 0.15.0 continua válido, e os campos novos (`dm`,
+ * `removeRoleIds`) são opcionais.
+ */
+declare const VALID_PANEL_ACTIONS: readonly [{
+    readonly name: "resposta em texto no servidor (formato até 0.14)";
+    readonly action: {
+        readonly kind: "reply_text";
+        readonly text: "Regras no #regras";
+        readonly ephemeral: true;
+    };
+}, {
+    readonly name: "resposta em texto por DM";
+    readonly action: {
+        readonly kind: "reply_text";
+        readonly text: "Informações do VIP: ...";
+        readonly ephemeral: true;
+        readonly dm: true;
+    };
+}, {
+    readonly name: "mensagem do criador por DM";
+    readonly action: {
+        readonly kind: "saved_message";
+        readonly savedMessageId: "sm_vip";
+        readonly ephemeral: true;
+        readonly dm: true;
+    };
+}, {
+    readonly name: "resposta das Automações por DM";
+    readonly action: {
+        readonly kind: "saved_msg";
+        readonly customResponseId: "cr_vip";
+        readonly ephemeral: true;
+        readonly dm: true;
+    };
+}, {
+    readonly name: "cargo liga/desliga (formato até 0.14)";
+    readonly action: {
+        readonly kind: "role";
+        readonly roleId: "123456789012345678";
+        readonly mode: "toggle";
+    };
+}, {
+    readonly name: "verificação: dá membro e tira não verificado";
+    readonly action: {
+        readonly kind: "role";
+        readonly roleId: "123456789012345678";
+        readonly mode: "add";
+        readonly removeRoleIds: readonly ["223456789012345678"];
+    };
+}];
+declare const INVALID_PANEL_ACTIONS: readonly [{
+    readonly name: "troca que tira o próprio cargo dado";
+    readonly action: {
+        readonly kind: "role";
+        readonly roleId: "123456789012345678";
+        readonly removeRoleIds: readonly ["123456789012345678"];
+    };
+}, {
+    readonly name: "troca com mais de 5 cargos a tirar";
+    readonly action: {
+        readonly kind: "role";
+        readonly roleId: "123456789012345678";
+        readonly removeRoleIds: string[];
+    };
+}, {
+    readonly name: "dm que não é booleano";
+    readonly action: {
+        readonly kind: "reply_text";
+        readonly text: "oi";
+        readonly dm: "sim";
+    };
+}];
+
+export { EVENT_DROPS_HALLOWEEN_2026, EVENT_DROPS_HALLOWEEN_2026_PARSED, EVENT_DROPS_INVALID, INVALID_MESSAGES, INVALID_PANEL_ACTIONS, INVALID_SEND_REQUESTS, VALID_MESSAGES, VALID_PANEL_ACTIONS, VALID_SEND_REQUESTS };

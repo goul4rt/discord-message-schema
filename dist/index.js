@@ -563,8 +563,15 @@ var panelGateSchema = z7.object({
 var replyTextActionSchema = z7.object({
   kind: z7.literal("reply_text"),
   text: z7.string().min(1).max(2e3),
-  ephemeral: z7.boolean().default(true)
+  ephemeral: z7.boolean().default(true),
+  /**
+   * Manda a resposta na DM de quem clicou, com o nome do servidor (0.15.0).
+   * DM fechada, limite de DMs ou resposta com botões/menus com ação: o bot
+   * responde só para quem clicou, no servidor, e diz por quê. Ausente = false.
+   */
+  dm: z7.boolean().optional()
 });
+var ROLE_ACTION_REMOVE_MAX = 5;
 var roleActionSchema = z7.object({
   kind: z7.literal("role"),
   roleId: snowflakeSchema,
@@ -577,17 +584,39 @@ var roleActionSchema = z7.object({
   /** Resposta ao dar o cargo; `{cargo}` vira o nome do cargo. Ausente = padrão do bot. */
   messageOnAdd: z7.string().max(2e3).optional(),
   /** Resposta ao tirar o cargo; `{cargo}` vira o nome do cargo. */
-  messageOnRemove: z7.string().max(2e3).optional()
+  messageOnRemove: z7.string().max(2e3).optional(),
+  /**
+   * Troca (0.15.0): cargos que o bot tira quando DÁ `roleId` (ex.: tira "não
+   * verificado" ao dar "membro"). O bot dá primeiro e tira depois. `add` tira
+   * mesmo se a pessoa já tinha o cargo; `toggle` tira só ao dar e não devolve
+   * ao tirar; em `remove` não se aplica. Ausente = não tira nada.
+   */
+  removeRoleIds: z7.array(snowflakeSchema).max(ROLE_ACTION_REMOVE_MAX).optional()
+}).refine((a) => !a.removeRoleIds?.includes(a.roleId), {
+  message: "o cargo dado n\xE3o pode estar entre os cargos a tirar",
+  path: ["removeRoleIds"]
 });
 var savedMsgActionSchema = z7.object({
   kind: z7.literal("saved_msg"),
   customResponseId: z7.string().min(1),
-  ephemeral: z7.boolean().default(true)
+  ephemeral: z7.boolean().default(true),
+  /**
+   * Manda a resposta na DM de quem clicou, com o nome do servidor (0.15.0).
+   * DM fechada, limite de DMs ou resposta com botões/menus com ação: o bot
+   * responde só para quem clicou, no servidor, e diz por quê. Ausente = false.
+   */
+  dm: z7.boolean().optional()
 });
 var savedMessageActionSchema = z7.object({
   kind: z7.literal("saved_message"),
   savedMessageId: z7.string().min(1),
-  ephemeral: z7.boolean().default(true)
+  ephemeral: z7.boolean().default(true),
+  /**
+   * Manda a resposta na DM de quem clicou, com o nome do servidor (0.15.0).
+   * DM fechada, limite de DMs ou resposta com botões/menus com ação: o bot
+   * responde só para quem clicou, no servidor, e diz por quê. Ausente = false.
+   */
+  dm: z7.boolean().optional()
 });
 var ticketOpenActionSchema = z7.object({
   kind: z7.literal("ticket_open"),
@@ -887,6 +916,7 @@ export {
   PLACEHOLDERS,
   PLACEHOLDER_PATTERN,
   RARITIES,
+  ROLE_ACTION_REMOVE_MAX,
   actionButtonSchema,
   actionRowSchema,
   actionSlotIds,

@@ -24,8 +24,10 @@ __export(fixtures_exports, {
   EVENT_DROPS_HALLOWEEN_2026_PARSED: () => EVENT_DROPS_HALLOWEEN_2026_PARSED,
   EVENT_DROPS_INVALID: () => EVENT_DROPS_INVALID,
   INVALID_MESSAGES: () => INVALID_MESSAGES,
+  INVALID_PANEL_ACTIONS: () => INVALID_PANEL_ACTIONS,
   INVALID_SEND_REQUESTS: () => INVALID_SEND_REQUESTS,
   VALID_MESSAGES: () => VALID_MESSAGES,
+  VALID_PANEL_ACTIONS: () => VALID_PANEL_ACTIONS,
   VALID_SEND_REQUESTS: () => VALID_SEND_REQUESTS
 });
 module.exports = __toCommonJS(fixtures_exports);
@@ -936,14 +938,71 @@ var EVENT_DROPS_INVALID = [
     expectPath: ["drops"]
   }
 ];
+
+// src/fixtures/panel-actions.ts
+var VALID_PANEL_ACTIONS = [
+  {
+    name: "resposta em texto no servidor (formato at\xE9 0.14)",
+    action: { kind: "reply_text", text: "Regras no #regras", ephemeral: true }
+  },
+  {
+    name: "resposta em texto por DM",
+    action: { kind: "reply_text", text: "Informa\xE7\xF5es do VIP: ...", ephemeral: true, dm: true }
+  },
+  {
+    name: "mensagem do criador por DM",
+    action: { kind: "saved_message", savedMessageId: "sm_vip", ephemeral: true, dm: true }
+  },
+  {
+    name: "resposta das Automa\xE7\xF5es por DM",
+    action: { kind: "saved_msg", customResponseId: "cr_vip", ephemeral: true, dm: true }
+  },
+  {
+    name: "cargo liga/desliga (formato at\xE9 0.14)",
+    action: { kind: "role", roleId: "123456789012345678", mode: "toggle" }
+  },
+  {
+    name: "verifica\xE7\xE3o: d\xE1 membro e tira n\xE3o verificado",
+    action: {
+      kind: "role",
+      roleId: "123456789012345678",
+      mode: "add",
+      removeRoleIds: ["223456789012345678"]
+    }
+  }
+];
+var INVALID_PANEL_ACTIONS = [
+  {
+    name: "troca que tira o pr\xF3prio cargo dado",
+    action: {
+      kind: "role",
+      roleId: "123456789012345678",
+      removeRoleIds: ["123456789012345678"]
+    }
+  },
+  {
+    name: "troca com mais de 5 cargos a tirar",
+    action: {
+      kind: "role",
+      roleId: "123456789012345678",
+      removeRoleIds: Array.from({ length: 6 }, (_, i) => `3${i}3456789012345678`)
+    }
+  },
+  {
+    name: "dm que n\xE3o \xE9 booleano",
+    action: { kind: "reply_text", text: "oi", dm: "sim" }
+  }
+];
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
   EVENT_DROPS_HALLOWEEN_2026,
   EVENT_DROPS_HALLOWEEN_2026_PARSED,
   EVENT_DROPS_INVALID,
   INVALID_MESSAGES,
+  INVALID_PANEL_ACTIONS,
   INVALID_SEND_REQUESTS,
   VALID_MESSAGES,
+  VALID_PANEL_ACTIONS,
   VALID_SEND_REQUESTS
 });
 //# sourceMappingURL=index.cjs.map
