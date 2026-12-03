@@ -9,6 +9,7 @@ import { emojiSchema } from './components';
 import { embedSchema, embedTotalChars } from './embed';
 import { componentV2Schema, componentsV2TotalChars, countComponentsV2 } from './components-v2';
 import { LIMITS } from '../limits';
+import { formIdSchema } from './forms';
 
 /** Mensagem enviada por DM ao perder a tag: texto ou mensagem do criador (embed). */
 export const tagLossDmSchema = z.discriminatedUnion('kind', [
@@ -39,27 +40,54 @@ export const replyTextActionSchema = z.object({
   kind: z.literal('reply_text'),
   text: z.string().min(1).max(2000),
   ephemeral: z.boolean().default(true),
+  /**
+   * Manda a resposta na DM de quem clicou, com o nome do servidor (0.15.0).
+   * DM fechada, limite de DMs ou resposta com botões/menus com ação: o bot
+   * responde só para quem clicou, no servidor, e diz por quê. Ausente = false.
+   */
+  dm: z.boolean().optional(),
 });
 
-export const roleActionSchema = z.object({
-  kind: z.literal('role'),
-  roleId: snowflakeSchema,
-  mode: z.enum(['toggle', 'add', 'remove']).default('toggle'),
-  /**
-   * Só um por vez: ao dar este cargo, o bot tira os outros cargos das ações
-   * `exclusive` do mesmo painel (ou da mesma resposta). Ex.: cores do nome.
-   */
-  exclusive: z.boolean().optional(),
-  /** Resposta ao dar o cargo; `{cargo}` vira o nome do cargo. Ausente = padrão do bot. */
-  messageOnAdd: z.string().max(2000).optional(),
-  /** Resposta ao tirar o cargo; `{cargo}` vira o nome do cargo. */
-  messageOnRemove: z.string().max(2000).optional(),
-});
+/** Teto de cargos que uma ação de cargo tira ao dar (troca: dá A, tira B). */
+export const ROLE_ACTION_REMOVE_MAX = 5;
+
+export const roleActionSchema = z
+  .object({
+    kind: z.literal('role'),
+    roleId: snowflakeSchema,
+    mode: z.enum(['toggle', 'add', 'remove']).default('toggle'),
+    /**
+     * Só um por vez: ao dar este cargo, o bot tira os outros cargos das ações
+     * `exclusive` do mesmo painel (ou da mesma resposta). Ex.: cores do nome.
+     */
+    exclusive: z.boolean().optional(),
+    /** Resposta ao dar o cargo; `{cargo}` vira o nome do cargo. Ausente = padrão do bot. */
+    messageOnAdd: z.string().max(2000).optional(),
+    /** Resposta ao tirar o cargo; `{cargo}` vira o nome do cargo. */
+    messageOnRemove: z.string().max(2000).optional(),
+    /**
+     * Troca (0.15.0): cargos que o bot tira quando DÁ `roleId` (ex.: tira "não
+     * verificado" ao dar "membro"). O bot dá primeiro e tira depois. `add` tira
+     * mesmo se a pessoa já tinha o cargo; `toggle` tira só ao dar e não devolve
+     * ao tirar; em `remove` não se aplica. Ausente = não tira nada.
+     */
+    removeRoleIds: z.array(snowflakeSchema).max(ROLE_ACTION_REMOVE_MAX).optional(),
+  })
+  .refine((a) => !a.removeRoleIds?.includes(a.roleId), {
+    message: 'o cargo dado não pode estar entre os cargos a tirar',
+    path: ['removeRoleIds'],
+  });
 
 export const savedMsgActionSchema = z.object({
   kind: z.literal('saved_msg'),
   customResponseId: z.string().min(1),
   ephemeral: z.boolean().default(true),
+  /**
+   * Manda a resposta na DM de quem clicou, com o nome do servidor (0.15.0).
+   * DM fechada, limite de DMs ou resposta com botões/menus com ação: o bot
+   * responde só para quem clicou, no servidor, e diz por quê. Ausente = false.
+   */
+  dm: z.boolean().optional(),
 });
 
 /** Responde com uma mensagem do criador de mensagens (tabela saved_messages). */
@@ -67,6 +95,12 @@ export const savedMessageActionSchema = z.object({
   kind: z.literal('saved_message'),
   savedMessageId: z.string().min(1),
   ephemeral: z.boolean().default(true),
+  /**
+   * Manda a resposta na DM de quem clicou, com o nome do servidor (0.15.0).
+   * DM fechada, limite de DMs ou resposta com botões/menus com ação: o bot
+   * responde só para quem clicou, no servidor, e diz por quê. Ausente = false.
+   */
+  dm: z.boolean().optional(),
 });
 
 /**
@@ -79,12 +113,22 @@ export const ticketOpenActionSchema = z.object({
   categoryId: z.string().min(1).max(40),
 });
 
+/**
+ * Abre um formulário (0.16.0). O formulário é entidade própria em
+ * `settings.forms` (ver `schema/forms.ts`); o botão ou a opção só aponta para ele.
+ */
+export const formActionSchema = z.object({
+  kind: z.literal('form'),
+  formId: formIdSchema,
+});
+
 export const panelActionSchema = z.discriminatedUnion('kind', [
   replyTextActionSchema,
   roleActionSchema,
   savedMsgActionSchema,
   savedMessageActionSchema,
   ticketOpenActionSchema,
+  formActionSchema,
 ]);
 
 const BUTTON_STYLES = ['primary', 'secondary', 'success', 'danger'] as const;
@@ -263,6 +307,7 @@ export const interactivePanelsConfigSchema = z.object({
 export type PanelGate = z.infer<typeof panelGateSchema>;
 export type TagLossDm = z.infer<typeof tagLossDmSchema>;
 export type PanelAction = z.infer<typeof panelActionSchema>;
+export type FormAction = z.infer<typeof formActionSchema>;
 export type PanelButton = z.infer<typeof panelButtonSchema>;
 export type PanelComponent = z.infer<typeof panelComponentSchema>;
 export type PanelSelect = z.infer<typeof panelSelectSchema>;

@@ -23,9 +23,13 @@ __export(fixtures_exports, {
   EVENT_DROPS_HALLOWEEN_2026: () => EVENT_DROPS_HALLOWEEN_2026,
   EVENT_DROPS_HALLOWEEN_2026_PARSED: () => EVENT_DROPS_HALLOWEEN_2026_PARSED,
   EVENT_DROPS_INVALID: () => EVENT_DROPS_INVALID,
+  INVALID_FORMS: () => INVALID_FORMS,
   INVALID_MESSAGES: () => INVALID_MESSAGES,
+  INVALID_PANEL_ACTIONS: () => INVALID_PANEL_ACTIONS,
   INVALID_SEND_REQUESTS: () => INVALID_SEND_REQUESTS,
+  VALID_FORMS: () => VALID_FORMS,
   VALID_MESSAGES: () => VALID_MESSAGES,
+  VALID_PANEL_ACTIONS: () => VALID_PANEL_ACTIONS,
   VALID_SEND_REQUESTS: () => VALID_SEND_REQUESTS
 });
 module.exports = __toCommonJS(fixtures_exports);
@@ -936,14 +940,182 @@ var EVENT_DROPS_INVALID = [
     expectPath: ["drops"]
   }
 ];
+
+// src/fixtures/panel-actions.ts
+var VALID_PANEL_ACTIONS = [
+  {
+    name: "resposta em texto no servidor (formato at\xE9 0.14)",
+    action: { kind: "reply_text", text: "Regras no #regras", ephemeral: true }
+  },
+  {
+    name: "resposta em texto por DM",
+    action: { kind: "reply_text", text: "Informa\xE7\xF5es do VIP: ...", ephemeral: true, dm: true }
+  },
+  {
+    name: "mensagem do criador por DM",
+    action: { kind: "saved_message", savedMessageId: "sm_vip", ephemeral: true, dm: true }
+  },
+  {
+    name: "resposta das Automa\xE7\xF5es por DM",
+    action: { kind: "saved_msg", customResponseId: "cr_vip", ephemeral: true, dm: true }
+  },
+  {
+    name: "cargo liga/desliga (formato at\xE9 0.14)",
+    action: { kind: "role", roleId: "123456789012345678", mode: "toggle" }
+  },
+  {
+    name: "verifica\xE7\xE3o: d\xE1 membro e tira n\xE3o verificado",
+    action: {
+      kind: "role",
+      roleId: "123456789012345678",
+      mode: "add",
+      removeRoleIds: ["223456789012345678"]
+    }
+  },
+  {
+    name: "abrir formul\xE1rio (0.16.0): s\xF3 o id do formul\xE1rio de settings.forms",
+    action: { kind: "form", formId: "staff" }
+  }
+];
+var INVALID_PANEL_ACTIONS = [
+  {
+    name: "troca que tira o pr\xF3prio cargo dado",
+    action: {
+      kind: "role",
+      roleId: "123456789012345678",
+      removeRoleIds: ["123456789012345678"]
+    }
+  },
+  {
+    name: "troca com mais de 5 cargos a tirar",
+    action: {
+      kind: "role",
+      roleId: "123456789012345678",
+      removeRoleIds: Array.from({ length: 6 }, (_, i) => `3${i}3456789012345678`)
+    }
+  },
+  {
+    name: "dm que n\xE3o \xE9 booleano",
+    action: { kind: "reply_text", text: "oi", dm: "sim" }
+  },
+  {
+    name: "abrir formul\xE1rio sem o id",
+    action: { kind: "form" }
+  },
+  {
+    name: "abrir formul\xE1rio com as perguntas embutidas (formato descartado da 0.16.0)",
+    action: { kind: "form", title: "Inscri\xE7\xE3o", questions: [{ id: "a", label: "Nome" }], channelId: "323456789012345678" }
+  }
+];
+
+// src/fixtures/forms.ts
+var VALID_FORMS = [
+  {
+    name: "den\xFAncia m\xEDnima",
+    form: {
+      id: "denuncia",
+      name: "Den\xFAncias",
+      title: "Den\xFAncia",
+      fields: [{ id: "oque", type: "text", label: "O que aconteceu?", style: "paragraph" }],
+      destination: { type: "channel", channelId: "323456789012345678" }
+    }
+  },
+  {
+    name: "inscri\xE7\xE3o com todos os tipos de campo",
+    form: {
+      id: "staff",
+      name: "Inscri\xE7\xE3o na staff",
+      title: "Inscri\xE7\xE3o na staff",
+      fields: [
+        { id: "aviso", type: "text_block", content: "Leia as regras antes de enviar." },
+        { id: "idade", type: "radio", label: "Faixa de idade", options: [
+          { value: "menor", label: "Menos de 16" },
+          { value: "maior", label: "16 ou mais" }
+        ] },
+        { id: "areas", type: "checkboxes", label: "\xC1reas", options: [
+          { value: "mod", label: "Modera\xE7\xE3o" },
+          { value: "eventos", label: "Eventos" }
+        ], minValues: 1 },
+        { id: "prova", type: "file", label: "Print", required: false, maxFiles: 3, fileTypes: ["image"] },
+        { id: "regras", type: "checkbox", label: "Li as regras" }
+      ],
+      destination: { type: "channel", channelId: "323456789012345678" },
+      mentionRoleIds: ["423456789012345678"],
+      confirmation: "Recebemos sua inscri\xE7\xE3o.",
+      limits: { perUserPerDay: 1 },
+      availability: { onePerUser: true, closesAt: "2026-12-31T23:59:00Z" },
+      access: { requiredRoleIds: ["523456789012345678"] }
+    }
+  },
+  {
+    name: "candidatura com revis\xE3o, a\xE7\xF5es e post em f\xF3rum (0.17.0)",
+    form: {
+      id: "candidatura",
+      name: "Candidatura",
+      title: "Candidatura",
+      fields: [{ id: "porque", type: "text", label: "Por que quer entrar?", style: "paragraph" }],
+      destination: { type: "forum", channelId: "323456789012345678", tagIds: ["623456789012345678"] },
+      review: { reviewerRoleIds: ["523456789012345678"] },
+      onSubmit: [{ type: "add_role", roleId: "423456789012345678" }],
+      onApprove: [
+        { type: "remove_role", roleId: "423456789012345678" },
+        { type: "add_role", roleId: "723456789012345678" },
+        { type: "open_ticket", categoryId: "entrevista" }
+      ],
+      onReject: [{ type: "remove_role", roleId: "423456789012345678" }]
+    }
+  },
+  {
+    name: "post em f\xF3rum com tags que acompanham a decis\xE3o (0.18.0)",
+    form: {
+      id: "recrutamento",
+      name: "Recrutamento",
+      title: "Recrutamento",
+      fields: [{ id: "porque", type: "text", label: "Por que quer entrar?", style: "paragraph" }],
+      destination: {
+        type: "forum",
+        channelId: "323456789012345678",
+        tagIds: ["623456789012345678"],
+        pendingTagId: "623456789012345679",
+        approvedTagId: "623456789012345680",
+        rejectedTagId: "623456789012345681"
+      },
+      review: { reviewerRoleIds: [] }
+    }
+  }
+];
+var INVALID_FORMS = [
+  {
+    name: "t\xEDtulo acima de 45 caracteres",
+    form: { ...VALID_FORMS[0].form, title: "Formul\xE1rio de inscri\xE7\xE3o para a equipe de modera\xE7\xE3o" }
+  },
+  {
+    name: "6 componentes",
+    form: {
+      ...VALID_FORMS[0].form,
+      fields: Array.from({ length: 6 }, (_, i) => ({ id: `p${i}`, type: "text", label: `P${i}` }))
+    }
+  },
+  {
+    name: "escolha \xFAnica com 1 op\xE7\xE3o",
+    form: {
+      ...VALID_FORMS[0].form,
+      fields: [{ id: "r", type: "radio", label: "R", options: [{ value: "a", label: "A" }] }]
+    }
+  }
+];
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
   EVENT_DROPS_HALLOWEEN_2026,
   EVENT_DROPS_HALLOWEEN_2026_PARSED,
   EVENT_DROPS_INVALID,
+  INVALID_FORMS,
   INVALID_MESSAGES,
+  INVALID_PANEL_ACTIONS,
   INVALID_SEND_REQUESTS,
+  VALID_FORMS,
   VALID_MESSAGES,
+  VALID_PANEL_ACTIONS,
   VALID_SEND_REQUESTS
 });
 //# sourceMappingURL=index.cjs.map
