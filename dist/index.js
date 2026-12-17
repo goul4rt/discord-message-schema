@@ -1240,6 +1240,62 @@ var eventDropsConfigSchema = z9.object({
       });
   });
 });
+
+// src/plan-features.ts
+var PLAN_FEATURES = {
+  customBotProfile: {
+    type: "flag",
+    default: false,
+    label: "Avatar e banner do bot",
+    description: "Trocar a foto e o banner do bot no servidor. Apelido e bio continuam livres."
+  },
+  voiceGenerators: { type: "limit", default: 1, label: "Geradores de voz din\xE2mica" },
+  forms: { type: "limit", default: 5, label: "Formul\xE1rios" },
+  autoReplies: { type: "limit", default: 15, label: "Respostas autom\xE1ticas" },
+  channelAutomations: { type: "limit", default: 5, label: "Automa\xE7\xF5es de canal" },
+  vipTiers: { type: "limit", default: 3, label: "N\xEDveis de VIP" },
+  summaryPerUserDaily: { type: "limit", default: 4, label: "/resumo por pessoa por dia" },
+  summaryPerGuildDaily: { type: "limit", default: 10, label: "/resumo no servidor por dia" },
+  summarySchedules: { type: "limit", default: 0, label: "Canais com resumo autom\xE1tico" },
+  transcriptionMinutesDaily: { type: "limit", default: 5, label: "Minutos de transcri\xE7\xE3o por dia" },
+  aiWithoutCredits: {
+    type: "flag",
+    default: false,
+    label: "IA sem gastar cr\xE9ditos do /vote"
+  }
+};
+var PREMIUM_SEED = {
+  customBotProfile: true,
+  voiceGenerators: 10,
+  forms: 50,
+  autoReplies: 100,
+  channelAutomations: 50,
+  vipTiers: 20,
+  summaryPerUserDaily: 10,
+  summaryPerGuildDaily: 40,
+  summarySchedules: 3,
+  transcriptionMinutesDaily: 60,
+  aiWithoutCredits: true
+};
+var isPlanFeatureKey = (k) => Object.prototype.hasOwnProperty.call(PLAN_FEATURES, k);
+function valido(key, v) {
+  if (PLAN_FEATURES[key].type === "flag") return typeof v === "boolean";
+  return v === null || typeof v === "number" && Number.isInteger(v) && v >= 0;
+}
+function resolvePlanFeatures(input) {
+  const now = input.now ?? /* @__PURE__ */ new Date();
+  const r = {};
+  for (const [k, d] of Object.entries(PLAN_FEATURES)) r[k] = d.default;
+  for (const camada of [input.free, input.plan]) {
+    for (const [k, v] of Object.entries(camada ?? {})) if (isPlanFeatureKey(k) && valido(k, v)) r[k] = v;
+  }
+  for (const o of input.overrides ?? []) {
+    if (o.expiresAt && new Date(o.expiresAt) <= now) continue;
+    if (isPlanFeatureKey(o.feature) && valido(o.feature, o.value)) r[o.feature] = o.value;
+  }
+  return r;
+}
+var canAddMore = (limit, count) => limit === null || count < limit;
 export {
   ACTION_SLOT_URL,
   ERROR_CODES,
@@ -1251,12 +1307,15 @@ export {
   OUTCOMES,
   PLACEHOLDERS,
   PLACEHOLDER_PATTERN,
+  PLAN_FEATURES,
+  PREMIUM_SEED,
   RARITIES,
   ROLE_ACTION_REMOVE_MAX,
   actionButtonSchema,
   actionRowSchema,
   actionSlotIds,
   allowedMentionsSchema,
+  canAddMore,
   componentSchema,
   componentV2Schema,
   componentsV2TotalChars,
@@ -1299,6 +1358,7 @@ export {
   interactivePanelSchema,
   interactivePanelsConfigSchema,
   isComponentV2,
+  isPlanFeatureKey,
   linkButtonSchema,
   mediaGallerySchema,
   mediaItemSchema,
@@ -1310,6 +1370,7 @@ export {
   panelSelectOptionSchema,
   panelSelectSchema,
   resolvePlaceholders,
+  resolvePlanFeatures,
   sectionSchema,
   selectMenuSchema,
   selectOptionSchema,

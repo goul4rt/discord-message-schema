@@ -3202,4 +3202,110 @@ type FormsConfig = z.infer<typeof formsConfigSchema>;
 type FormAutoAction = z.infer<typeof formAutoActionSchema>;
 type FormReview = z.infer<typeof formReviewSchema>;
 
-export { ACTION_SLOT_URL, type ActionRow, type AllowedMentions, type ComponentV2, type Container, ERROR_CODES, type Embed, type EmbedField, type Emoji, FORM_DECISION_TAG_KEYS, FORM_INPUT_TYPES, FORM_LIMITS, type Form, type FormAction, type FormAutoAction, type FormDestination, type FormField, type FormFieldType, type FormInputField, type FormOption, type FormReview, type FormsConfig, type InteractivePanel, type InteractivePanelsConfig, LIMITS, type Limits, type LinkButton, type MediaGallery, type MediaItem, type Message, type MessageComponent, PLACEHOLDERS, PLACEHOLDER_PATTERN, type PanelAction, type PanelButton, type PanelComponent, type PanelGate, type PanelSelect, type PlaceholderKey, ROLE_ACTION_REMOVE_MAX, type Section, type SendErrorCode, type SendMessageRequest, type SendMessageResponse, type Separator, type TagLossDm, type TextDisplay, type Thumbnail, type TimestampStyle, actionButtonSchema, actionRowSchema, actionSlotIds, allowedMentionsSchema, componentSchema, componentV2Schema, componentsV2TotalChars, containerSchema, containerSubComponentSchema, containsPlaceholder, countComponentsV2, countPanelAutomationComponents, countPanelAutomationRows, discordTimestamp, embedFieldSchema, embedSchema, embedTotalChars, emojiSchema, formActionSchema, formAutoActionSchema, formAvailabilitySchema, formChannelFieldSchema, formCheckboxFieldSchema, formCheckboxesFieldSchema, formDestinationSchema, formFieldSchema, formFileFieldSchema, formIdSchema, formLimitsSchema, formMentionableFieldSchema, formOptionSchema, formRadioFieldSchema, formReviewSchema, formRoleFieldSchema, formSchema, formSelectFieldSchema, formTextBlockSchema, formTextFieldSchema, formUserFieldSchema, formsConfigSchema, interactivePanelSchema, interactivePanelsConfigSchema, isComponentV2, linkButtonSchema, mediaGallerySchema, mediaItemSchema, messageSchema, panelActionSchema, panelButtonSchema, panelComponentSchema, panelGateSchema, panelSelectOptionSchema, panelSelectSchema, resolvePlaceholders, sectionSchema, selectMenuSchema, selectOptionSchema, sendErrorSchema, sendMessageRequestSchema, sendMessageResponseSchema, separatorSchema, snowflakeSchema, tagLossDmSchema, textDisplaySchema, thumbnailSchema, timePlaceholderValues, urlSchema, usernameSchema };
+/**
+ * Gates do Delfus Premium: o que cada plano libera e até quanto. Contrato entre o bot e o painel.
+ *
+ * O tipo e o valor de fábrica de cada gate moram aqui (código). O valor de cada plano mora no banco
+ * (`billing.plans.features`, editado na tela de admin do painel), e um servidor pode ter um valor
+ * próprio com validade (`billing.overrides`). Ordem de resolução, a mesma no bot e no painel:
+ *
+ *   fábrica (aqui) ← plano `free` do banco ← plano pago em vigor ← overrides vigentes
+ *
+ * Limite `null` = sem limite. Quem já passou do limite mantém o que tem: o gate só barra criar mais.
+ */
+type PlanFeatureDef = {
+    type: 'flag';
+    default: boolean;
+    label: string;
+    description?: string;
+} | {
+    type: 'limit';
+    default: number | null;
+    label: string;
+    description?: string;
+};
+declare const PLAN_FEATURES: {
+    readonly customBotProfile: {
+        readonly type: "flag";
+        readonly default: false;
+        readonly label: "Avatar e banner do bot";
+        readonly description: "Trocar a foto e o banner do bot no servidor. Apelido e bio continuam livres.";
+    };
+    readonly voiceGenerators: {
+        readonly type: "limit";
+        readonly default: 1;
+        readonly label: "Geradores de voz dinâmica";
+    };
+    readonly forms: {
+        readonly type: "limit";
+        readonly default: 5;
+        readonly label: "Formulários";
+    };
+    readonly autoReplies: {
+        readonly type: "limit";
+        readonly default: 15;
+        readonly label: "Respostas automáticas";
+    };
+    readonly channelAutomations: {
+        readonly type: "limit";
+        readonly default: 5;
+        readonly label: "Automações de canal";
+    };
+    readonly vipTiers: {
+        readonly type: "limit";
+        readonly default: 3;
+        readonly label: "Níveis de VIP";
+    };
+    readonly summaryPerUserDaily: {
+        readonly type: "limit";
+        readonly default: 4;
+        readonly label: "/resumo por pessoa por dia";
+    };
+    readonly summaryPerGuildDaily: {
+        readonly type: "limit";
+        readonly default: 10;
+        readonly label: "/resumo no servidor por dia";
+    };
+    readonly summarySchedules: {
+        readonly type: "limit";
+        readonly default: 0;
+        readonly label: "Canais com resumo automático";
+    };
+    readonly transcriptionMinutesDaily: {
+        readonly type: "limit";
+        readonly default: 5;
+        readonly label: "Minutos de transcrição por dia";
+    };
+    readonly aiWithoutCredits: {
+        readonly type: "flag";
+        readonly default: false;
+        readonly label: "IA sem gastar créditos do /vote";
+    };
+};
+type PlanFeatureKey = keyof typeof PLAN_FEATURES;
+type PlanFeatureValue = boolean | number | null;
+type PlanFeatures = {
+    [K in PlanFeatureKey]: (typeof PLAN_FEATURES)[K]['type'] extends 'flag' ? boolean : number | null;
+};
+/** Valores de partida do Premium (semente da tela de admin; depois vale o que estiver no banco). */
+declare const PREMIUM_SEED: PlanFeatures;
+declare const isPlanFeatureKey: (k: string) => k is PlanFeatureKey;
+type PlanFeatureOverride = {
+    feature: string;
+    value: unknown;
+    expiresAt: Date | string | null;
+};
+/**
+ * Gates resolvidos de um servidor. `free` e `plan` são o JSON `features` das linhas de `billing.plans`
+ * (o plano `free` e o pago em vigor, se houver). Chave desconhecida ou valor inválido é ignorado.
+ */
+declare function resolvePlanFeatures(input: {
+    free?: Record<string, unknown> | null;
+    plan?: Record<string, unknown> | null;
+    overrides?: PlanFeatureOverride[];
+    now?: Date;
+}): PlanFeatures;
+/** Cabe mais um? `null` = sem limite. Quem já tem `count` acima do limite mantém, mas não cria. */
+declare const canAddMore: (limit: number | null, count: number) => boolean;
+
+export { ACTION_SLOT_URL, type ActionRow, type AllowedMentions, type ComponentV2, type Container, ERROR_CODES, type Embed, type EmbedField, type Emoji, FORM_DECISION_TAG_KEYS, FORM_INPUT_TYPES, FORM_LIMITS, type Form, type FormAction, type FormAutoAction, type FormDestination, type FormField, type FormFieldType, type FormInputField, type FormOption, type FormReview, type FormsConfig, type InteractivePanel, type InteractivePanelsConfig, LIMITS, type Limits, type LinkButton, type MediaGallery, type MediaItem, type Message, type MessageComponent, PLACEHOLDERS, PLACEHOLDER_PATTERN, PLAN_FEATURES, PREMIUM_SEED, type PanelAction, type PanelButton, type PanelComponent, type PanelGate, type PanelSelect, type PlaceholderKey, type PlanFeatureDef, type PlanFeatureKey, type PlanFeatureOverride, type PlanFeatureValue, type PlanFeatures, ROLE_ACTION_REMOVE_MAX, type Section, type SendErrorCode, type SendMessageRequest, type SendMessageResponse, type Separator, type TagLossDm, type TextDisplay, type Thumbnail, type TimestampStyle, actionButtonSchema, actionRowSchema, actionSlotIds, allowedMentionsSchema, canAddMore, componentSchema, componentV2Schema, componentsV2TotalChars, containerSchema, containerSubComponentSchema, containsPlaceholder, countComponentsV2, countPanelAutomationComponents, countPanelAutomationRows, discordTimestamp, embedFieldSchema, embedSchema, embedTotalChars, emojiSchema, formActionSchema, formAutoActionSchema, formAvailabilitySchema, formChannelFieldSchema, formCheckboxFieldSchema, formCheckboxesFieldSchema, formDestinationSchema, formFieldSchema, formFileFieldSchema, formIdSchema, formLimitsSchema, formMentionableFieldSchema, formOptionSchema, formRadioFieldSchema, formReviewSchema, formRoleFieldSchema, formSchema, formSelectFieldSchema, formTextBlockSchema, formTextFieldSchema, formUserFieldSchema, formsConfigSchema, interactivePanelSchema, interactivePanelsConfigSchema, isComponentV2, isPlanFeatureKey, linkButtonSchema, mediaGallerySchema, mediaItemSchema, messageSchema, panelActionSchema, panelButtonSchema, panelComponentSchema, panelGateSchema, panelSelectOptionSchema, panelSelectSchema, resolvePlaceholders, resolvePlanFeatures, sectionSchema, selectMenuSchema, selectOptionSchema, sendErrorSchema, sendMessageRequestSchema, sendMessageResponseSchema, separatorSchema, snowflakeSchema, tagLossDmSchema, textDisplaySchema, thumbnailSchema, timePlaceholderValues, urlSchema, usernameSchema };
