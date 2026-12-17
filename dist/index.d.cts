@@ -3254,7 +3254,7 @@ declare const PLAN_FEATURES: {
     readonly vipTiers: {
         readonly type: "limit";
         readonly default: 3;
-        readonly label: "Níveis de VIP";
+        readonly label: "Planos de VIP";
     };
     readonly summaryPerUserDaily: {
         readonly type: "limit";

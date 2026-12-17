@@ -1253,7 +1253,7 @@ var PLAN_FEATURES = {
   forms: { type: "limit", default: 5, label: "Formul\xE1rios" },
   autoReplies: { type: "limit", default: 15, label: "Respostas autom\xE1ticas" },
   channelAutomations: { type: "limit", default: 5, label: "Automa\xE7\xF5es de canal" },
-  vipTiers: { type: "limit", default: 3, label: "N\xEDveis de VIP" },
+  vipTiers: { type: "limit", default: 3, label: "Planos de VIP" },
   summaryPerUserDaily: { type: "limit", default: 4, label: "/resumo por pessoa por dia" },
   summaryPerGuildDaily: { type: "limit", default: 10, label: "/resumo no servidor por dia" },
   summarySchedules: { type: "limit", default: 0, label: "Canais com resumo autom\xE1tico" },
