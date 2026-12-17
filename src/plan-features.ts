@@ -40,11 +40,15 @@ export type PlanFeatureKey = keyof typeof PLAN_FEATURES;
 export type PlanFeatureValue = boolean | number | null;
 export type PlanFeatures = { [K in PlanFeatureKey]: (typeof PLAN_FEATURES)[K]['type'] extends 'flag' ? boolean : number | null };
 
-/** Valores de partida do Premium (semente da tela de admin; depois vale o que estiver no banco). */
+/**
+ * Valores de partida do Premium (semente da tela de admin; depois vale o que estiver no banco).
+ * Formulários, geradores de voz e níveis de VIP ficam no teto técnico (FORMS_MAX, 1 + MAX_EXTRA_HUBS, VIP_LIMITS):
+ * prometer mais do que isso no plano é vender o que o sistema recusa.
+ */
 export const PREMIUM_SEED: PlanFeatures = {
   customBotProfile: true,
-  voiceGenerators: 10,
-  forms: 50,
+  voiceGenerators: 6,
+  forms: 25,
   autoReplies: 100,
   channelAutomations: 50,
   vipTiers: 10,

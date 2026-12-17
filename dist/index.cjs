@@ -1379,8 +1379,8 @@ var PLAN_FEATURES = {
 };
 var PREMIUM_SEED = {
   customBotProfile: true,
-  voiceGenerators: 10,
-  forms: 50,
+  voiceGenerators: 6,
+  forms: 25,
   autoReplies: 100,
   channelAutomations: 50,
   vipTiers: 10,
