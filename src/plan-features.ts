@@ -47,7 +47,7 @@ export const PREMIUM_SEED: PlanFeatures = {
   forms: 50,
   autoReplies: 100,
   channelAutomations: 50,
-  vipTiers: 20,
+  vipTiers: 10,
   summaryPerUserDaily: 10,
   summaryPerGuildDaily: 40,
   summarySchedules: 3,
