@@ -144,3 +144,15 @@ export {
   type FormDestination,
   type FormsConfig,
 } from './schema/forms';
+export {
+  PLAN_FEATURES,
+  PREMIUM_SEED,
+  resolvePlanFeatures,
+  canAddMore,
+  isPlanFeatureKey,
+  type PlanFeatureDef,
+  type PlanFeatureKey,
+  type PlanFeatureValue,
+  type PlanFeatures,
+  type PlanFeatureOverride,
+} from './plan-features';
