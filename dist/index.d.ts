@@ -3276,6 +3276,17 @@ declare const PLAN_FEATURES: {
         readonly default: 5;
         readonly label: "Minutos de transcrição por dia";
     };
+    readonly backupsPerDay: {
+        readonly type: "limit";
+        readonly default: 1;
+        readonly label: "Backups automáticos por dia";
+        readonly description: "2 libera a cada 12 horas, 3 a cada 8 e 6 a cada 4.";
+    };
+    readonly autoBackupsKept: {
+        readonly type: "limit";
+        readonly default: 10;
+        readonly label: "Backups automáticos guardados";
+    };
     readonly aiWithoutCredits: {
         readonly type: "flag";
         readonly default: false;
