@@ -3287,6 +3287,12 @@ declare const PLAN_FEATURES: {
         readonly default: 10;
         readonly label: "Backups automáticos guardados";
     };
+    readonly serverNetworks: {
+        readonly type: "limit";
+        readonly default: 1;
+        readonly label: "Redes de servidores";
+        readonly description: "Conta por dono: basta um servidor dele ter o plano.";
+    };
     readonly aiWithoutCredits: {
         readonly type: "flag";
         readonly default: false;

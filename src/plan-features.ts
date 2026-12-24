@@ -36,6 +36,12 @@ export const PLAN_FEATURES = {
     description: '2 libera a cada 12 horas, 3 a cada 8 e 6 a cada 4.',
   },
   autoBackupsKept: { type: 'limit', default: 10, label: 'Backups automáticos guardados' },
+  serverNetworks: {
+    type: 'limit',
+    default: 1,
+    label: 'Redes de servidores',
+    description: 'Conta por dono: basta um servidor dele ter o plano.',
+  },
   aiWithoutCredits: {
     type: 'flag',
     default: false,
@@ -65,6 +71,7 @@ export const PREMIUM_SEED: PlanFeatures = {
   transcriptionMinutesDaily: 60,
   backupsPerDay: 6,
   autoBackupsKept: 42,
+  serverNetworks: 3,
   aiWithoutCredits: true,
 };
 

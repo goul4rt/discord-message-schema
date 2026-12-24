@@ -1265,6 +1265,12 @@ var PLAN_FEATURES = {
     description: "2 libera a cada 12 horas, 3 a cada 8 e 6 a cada 4."
   },
   autoBackupsKept: { type: "limit", default: 10, label: "Backups autom\xE1ticos guardados" },
+  serverNetworks: {
+    type: "limit",
+    default: 1,
+    label: "Redes de servidores",
+    description: "Conta por dono: basta um servidor dele ter o plano."
+  },
   aiWithoutCredits: {
     type: "flag",
     default: false,
@@ -1284,6 +1290,7 @@ var PREMIUM_SEED = {
   transcriptionMinutesDaily: 60,
   backupsPerDay: 6,
   autoBackupsKept: 42,
+  serverNetworks: 3,
   aiWithoutCredits: true
 };
 var isPlanFeatureKey = (k) => Object.prototype.hasOwnProperty.call(PLAN_FEATURES, k);
