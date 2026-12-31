@@ -59,6 +59,7 @@ Mensagem com a flag `LIMITS.FLAG_COMPONENTS_V2` (32768) troca de contrato:
 - raiz aceita container (17), text display (10), section (9), separator (14),
   media gallery (12) e action row (1); até 10 componentes
 - container não aninha container (o Discord permite um nível só)
+- bloco que abre e fecha (24), menu "⋯" (25) e tamanho da miniatura: ver v0.22.0
 - teto agregado de `LIMITS.V2_TOTAL_CHARS_MAX` caracteres somando todo text
   display da árvore — use `componentsV2TotalChars()`
 
@@ -171,6 +172,33 @@ depois que alguém configurar revisão ou ações (0.17.0), não volte o painel 
 Compatibilidade: um bot ou painel com a 0.15 recusa a ação `form` no parse,
 porque o `kind` é desconhecido. Por isso o bot sobe antes do painel. Um painel
 que nunca salvou um formulário não muda nada.
+
+## Bloco que abre e fecha, menu "⋯" e miniatura (v0.22.0)
+
+Só em mensagens com a flag V2. Especificação: goul4rt/discord-bot#645.
+
+- `collapsibleSchema` (24): 1 a 10 itens, cada um com `label`, `description?`, `expanded?` e
+  `components`. Na raiz ou no cartão; dentro do item cabem linha, texto, texto com item ao
+  lado, galeria e divisória.
+- `overflowMenuSchema` (25): grupos com `label?` e itens, no máximo 8 itens somando os grupos.
+  Ocupa uma vaga da linha (`actionRowV2Schema`) ou fica ao lado do texto.
+- `menuActionItemSchema` (26): **só link**. Ação usa o link reservado (`ACTION_SLOT_URL` + id
+  do componente), como nos botões, e o bot troca ao enviar. `custom_id` é recusado.
+- `thumbnailSchema.size`: 0 a 4; ausente = o tamanho de sempre.
+- Contagem: o bloco e o conteúdo contam nos 40, os itens dele não; o "⋯" e cada item dele
+  contam. O texto dentro dos itens conta nos 4.000; título e descrição do item, não.
+
+**Um percurso só.** `visitComponentsV2(nodes, visit)` passa por todos os nós, inclusive itens e
+grupos, e devolve a árvore com as trocas que `visit` pedir. `componentsV2TotalChars`,
+`clickableUrlsV2`, `actionSlotIds` e a troca de lugares do bot usam ele. Não percorra a árvore à
+mão: o conteúdo de um item fechado passaria despercebido, e **o filtro de link sem login do
+painel precisa usar `clickableUrlsV2` na mesma entrega em que subir esta versão**.
+
+`VALID_BLOCK_MESSAGES` e `INVALID_BLOCK_MESSAGES` estão no subpath `/fixtures`; cada inválida traz
+a `twin`, a mesma mensagem sem o defeito.
+
+Compatibilidade: o que estava salvo continua válido e sai igual do parse. Um bot 0.21 recusa a
+mensagem com bloco novo; por isso o bot sobe antes do painel.
 
 ## Versionamento
 

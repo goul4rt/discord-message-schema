@@ -129,8 +129,15 @@ export const messageSchema = z
       return;
     }
 
-    // V1: só action rows, e no máximo 5.
+    // V1: só action rows, e no máximo 5. O "⋯" na linha só existe em blocos.
     components.forEach((component, index) => {
+      if (component.type === 1 && component.components.some((c) => c.type === 25)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['components', index],
+          message: 'Overflow menus require the components v2 message flag',
+        });
+      }
       if (isComponentV2(component)) {
         ctx.addIssue({
           code: 'custom',

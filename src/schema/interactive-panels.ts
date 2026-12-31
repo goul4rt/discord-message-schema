@@ -8,6 +8,7 @@ import { snowflakeSchema } from '../snowflake';
 import { emojiSchema } from './components';
 import { embedSchema, embedTotalChars } from './embed';
 import { componentV2Schema, componentsV2TotalChars, countComponentsV2 } from './components-v2';
+import { type ComponentNodeV2, visitComponentsV2 } from './visit-v2';
 import { LIMITS } from '../limits';
 import { formIdSchema } from './forms';
 
@@ -201,20 +202,21 @@ export function countPanelAutomationComponents(
  */
 export const ACTION_SLOT_URL = 'https://delfus.app/acao/';
 
-/** Ids dos componentes que já têm lugar na árvore V2 (linhas, ao lado do texto, cartões). */
+/** Id do componente se o nó for um lugar (botão de link ou item do "⋯"); senão null. */
+export function actionSlotId(node: unknown): string | null {
+  const n = node as { type?: number; style?: number; url?: unknown } | null | undefined;
+  const isLink = (n?.type === 2 && n.style === 5) || (n?.type === 26 && n.style === 3);
+  if (!isLink || typeof n.url !== 'string' || !n.url.startsWith(ACTION_SLOT_URL)) return null;
+  return n.url.slice(ACTION_SLOT_URL.length) || null;
+}
+
+/** Ids dos componentes que já têm lugar na árvore V2, em qualquer nível e na ordem da tela. */
 export function actionSlotIds(tree: readonly unknown[]): Set<string> {
   const ids = new Set<string>();
-  const visit = (n: unknown) => {
-    const node = n as { type?: number; style?: number; url?: unknown; components?: unknown[]; accessory?: unknown } | null;
-    if (!node) return;
-    if (node.type === 2 && node.style === 5 && typeof node.url === 'string' && node.url.startsWith(ACTION_SLOT_URL)) {
-      const id = node.url.slice(ACTION_SLOT_URL.length);
-      if (id) ids.add(id);
-    }
-    if (node.accessory) visit(node.accessory);
-    if (Array.isArray(node.components)) node.components.forEach(visit);
-  };
-  tree.forEach(visit);
+  visitComponentsV2(tree, (node) => {
+    const id = actionSlotId(node);
+    if (id) ids.add(id);
+  });
   return ids;
 }
 
@@ -290,6 +292,20 @@ export const interactivePanelSchema = z
         message: `blocos + botões/menus somam ${total} componentes; o Discord aceita ${LIMITS.V2_TOTAL_COMPONENTS_MAX}`,
       });
     }
+    // Menu de seleção toma a linha inteira: não cabe no "⋯" nem na linha que tem um.
+    const selects = new Set(panel.components.filter((c) => c.type === 'select').map((c) => c.id));
+    const isSelect = (n: unknown) => selects.has(actionSlotId(n) ?? '');
+    visitComponentsV2(panel.componentsV2, (node, path) => {
+      const kids = node.type === 1 ? (node.components as ComponentNodeV2[]) : [];
+      const sharesRow = kids.some((c) => c.type === 25) && kids.some(isSelect);
+      if (sharesRow || (node.type === 26 && isSelect(node))) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['componentsV2', ...path],
+          message: 'menu de seleção não cabe no "⋯" nem na mesma linha que ele',
+        });
+      }
+    });
     if (componentsV2TotalChars(panel.componentsV2) > LIMITS.V2_TOTAL_CHARS_MAX) {
       ctx.addIssue({
         code: 'custom',

@@ -37,7 +37,18 @@ var LIMITS = {
   V2_GALLERY_ITEMS_MAX: 10,
   V2_TEXT_DISPLAY_MAX: 4e3,
   /** Soma dos text displays de toda a árvore — análogo aos 6000 dos embeds. */
-  V2_TOTAL_CHARS_MAX: 4e3
+  V2_TOTAL_CHARS_MAX: 4e3,
+  /** Bloco que abre e fecha (type 24). Conferido na API em 31/12/2026. */
+  V2_COLLAPSIBLE_ITEMS_MAX: 10,
+  V2_COLLAPSIBLE_LABEL_MAX: 100,
+  V2_COLLAPSIBLE_DESCRIPTION_MAX: 100,
+  /** Menu "⋯" (type 25): 8 itens somando os grupos; o 9º a API recusa. */
+  V2_MENU_ITEMS_MAX: 8,
+  V2_MENU_GROUPS_MAX: 8,
+  V2_MENU_GROUP_LABEL_MAX: 80,
+  V2_MENU_ITEM_LABEL_MAX: 80,
+  V2_MENU_ITEM_DESCRIPTION_MAX: 100,
+  V2_MENU_ITEM_URL_MAX: 512
 };
 
 // src/placeholders.ts
@@ -260,6 +271,43 @@ var actionRowSchema = z2.object({
 
 // src/schema/components-v2.ts
 import { z as z3 } from "zod";
+
+// src/schema/visit-v2.ts
+var NESTED_LISTS = ["items", "groups"];
+function visitComponentsV2(nodes, visit, path = []) {
+  return nodes.flatMap((node, i) => visitNode(node, visit, [...path, i]));
+}
+var isObject = (v) => !!v && typeof v === "object";
+function visitNode(raw, visit, path) {
+  if (!isObject(raw) || typeof raw.type !== "number") return [raw];
+  const replaced = visit(raw, path);
+  if (replaced) return replaced;
+  const node = { ...raw };
+  if (Array.isArray(raw.components)) {
+    const kids = visitComponentsV2(raw.components, visit, [...path, "components"]);
+    if (kids.length === 0) return [];
+    node.components = kids;
+  }
+  for (const key of NESTED_LISTS) {
+    const list = raw[key];
+    if (!Array.isArray(list)) continue;
+    const kept = list.flatMap((entry, i) => {
+      if (!isObject(entry) || !Array.isArray(entry.components)) return [entry];
+      const kids = visitComponentsV2(entry.components, visit, [...path, key, i, "components"]);
+      return kids.length > 0 ? [{ ...entry, components: kids }] : [];
+    });
+    if (kept.length === 0) return [];
+    node[key] = kept;
+  }
+  if (isObject(raw.accessory)) {
+    const [accessory] = visitNode(raw.accessory, visit, [...path, "accessory"]);
+    if (!accessory) return Array.isArray(node.components) ? node.components : [];
+    node.accessory = accessory;
+  }
+  return [node];
+}
+
+// src/schema/components-v2.ts
 var mediaItemSchema = z3.object({ url: urlSchema });
 var textDisplaySchema = z3.object({
   type: z3.literal(10),
@@ -269,7 +317,9 @@ var thumbnailSchema = z3.object({
   type: z3.literal(11),
   media: mediaItemSchema,
   description: z3.string().max(1024).optional(),
-  spoiler: z3.boolean().optional()
+  spoiler: z3.boolean().optional(),
+  /** 0 a 4 (`ThumbnailSize` da API). Ausente = o tamanho de sempre. */
+  size: z3.number().int().min(0).max(4).optional()
 });
 var separatorSchema = z3.object({
   type: z3.literal(14),
@@ -287,17 +337,75 @@ var mediaGallerySchema = z3.object({
     })
   ).min(1).max(LIMITS.V2_GALLERY_ITEMS_MAX)
 });
+var menuActionItemSchema = z3.object({
+  type: z3.literal(26),
+  style: z3.literal(3),
+  label: z3.string().min(1).max(LIMITS.V2_MENU_ITEM_LABEL_MAX),
+  url: urlSchema.max(LIMITS.V2_MENU_ITEM_URL_MAX),
+  description: z3.string().min(1).max(LIMITS.V2_MENU_ITEM_DESCRIPTION_MAX).optional(),
+  emoji: emojiSchema.optional(),
+  disabled: z3.boolean().optional(),
+  custom_id: z3.never().optional()
+});
+var overflowMenuSchema = z3.object({
+  type: z3.literal(25),
+  groups: z3.array(
+    z3.object({
+      label: z3.string().min(1).max(LIMITS.V2_MENU_GROUP_LABEL_MAX).optional(),
+      components: z3.array(menuActionItemSchema).min(1).max(LIMITS.V2_MENU_ITEMS_MAX)
+    })
+  ).min(1).max(LIMITS.V2_MENU_GROUPS_MAX)
+}).superRefine((menu, ctx) => {
+  const total = menu.groups.reduce((n, g) => n + g.components.length, 0);
+  if (total > LIMITS.V2_MENU_ITEMS_MAX) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["groups"],
+      message: `o "\u22EF" aceita ${LIMITS.V2_MENU_ITEMS_MAX} itens somando os grupos (${total})`
+    });
+  }
+});
+var actionRowV2Schema = z3.object({
+  type: z3.literal(1),
+  components: z3.array(z3.union([...componentSchema.options, overflowMenuSchema])).min(1).max(LIMITS.ROW_COMPONENTS_MAX)
+}).superRefine((row, ctx) => {
+  row.components.forEach((component, index) => {
+    if (component.type === 25) return;
+    if (component.type === 2 && component.style === 5) return;
+    ctx.addIssue({
+      code: "custom",
+      path: ["components", index],
+      message: "Only link buttons and overflow menus are supported"
+    });
+  });
+});
 var sectionSchema = z3.object({
   type: z3.literal(9),
   components: z3.array(textDisplaySchema).min(1).max(LIMITS.V2_SECTION_TEXTS_MAX),
-  accessory: z3.union([thumbnailSchema, linkButtonSchema])
+  accessory: z3.union([thumbnailSchema, linkButtonSchema, overflowMenuSchema])
 });
-var containerSubComponentSchema = z3.union([
+var collapsibleSubComponentSchema = z3.union([
   textDisplaySchema,
   sectionSchema,
   separatorSchema,
   mediaGallerySchema,
-  actionRowSchema
+  actionRowV2Schema
+]);
+var collapsibleItemSchema = z3.object({
+  label: z3.string().min(1).max(LIMITS.V2_COLLAPSIBLE_LABEL_MAX),
+  description: z3.string().min(1).max(LIMITS.V2_COLLAPSIBLE_DESCRIPTION_MAX).optional(),
+  /** Já vem aberto. Ausente = fechado. */
+  expanded: z3.boolean().optional(),
+  /** O teto real é o total de 40 da mensagem. */
+  components: z3.array(collapsibleSubComponentSchema).min(1).max(LIMITS.V2_TOTAL_COMPONENTS_MAX)
+});
+var collapsibleSchema = z3.object({
+  type: z3.literal(24),
+  items: z3.array(collapsibleItemSchema).min(1).max(LIMITS.V2_COLLAPSIBLE_ITEMS_MAX)
+});
+var containerSubComponentSchema = z3.union([
+  ...collapsibleSubComponentSchema.options,
+  collapsibleSchema
 ]);
 var containerSchema = z3.object({
   type: z3.literal(17),
@@ -307,31 +415,34 @@ var containerSchema = z3.object({
 });
 var componentV2Schema = z3.union([
   containerSchema,
-  textDisplaySchema,
-  sectionSchema,
-  separatorSchema,
-  mediaGallerySchema,
-  actionRowSchema
+  ...containerSubComponentSchema.options
 ]);
 function isComponentV2(component) {
   return component.type !== 1;
 }
 function componentsV2TotalChars(components) {
   let total = 0;
-  for (const component of components) {
-    if (component.type === 10) total += component.content.length;
-    else if (component.type === 9) {
-      for (const text of component.components) total += text.content.length;
-    } else if (component.type === 17) {
-      for (const child of component.components) {
-        if (child.type === 10) total += child.content.length;
-        else if (child.type === 9) {
-          for (const text of child.components) total += text.content.length;
-        }
+  visitComponentsV2(components, (node) => {
+    if (node.type === 10 && typeof node.content === "string") total += node.content.length;
+  });
+  return total;
+}
+function clickableUrlsV2(components) {
+  const urls = [];
+  const fromText = (text) => {
+    if (typeof text === "string") urls.push(...text.match(/https?:\/\/[^\s<>()\]]+/gi) ?? []);
+  };
+  visitComponentsV2(components, (node) => {
+    if (node.type === 24 && Array.isArray(node.items)) {
+      for (const item of node.items) {
+        fromText(item?.label);
+        fromText(item?.description);
       }
     }
-  }
-  return total;
+    if (node.type === 10) fromText(node.content);
+    if ((node.type === 2 || node.type === 26) && typeof node.url === "string") urls.push(node.url);
+  });
+  return urls;
 }
 function countComponentsV2(value) {
   if (Array.isArray(value)) return value.reduce((n, v) => n + countComponentsV2(v), 0);
@@ -445,6 +556,13 @@ var messageSchema = z5.object({
     return;
   }
   components.forEach((component, index) => {
+    if (component.type === 1 && component.components.some((c) => c.type === 25)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["components", index],
+        message: "Overflow menus require the components v2 message flag"
+      });
+    }
     if (isComponentV2(component)) {
       ctx.addIssue({
         code: "custom",
@@ -1012,19 +1130,18 @@ function countPanelAutomationComponents(components) {
   return countPanelAutomationRows(components) + components.length;
 }
 var ACTION_SLOT_URL = "https://delfus.app/acao/";
+function actionSlotId(node) {
+  const n = node;
+  const isLink = n?.type === 2 && n.style === 5 || n?.type === 26 && n.style === 3;
+  if (!isLink || typeof n.url !== "string" || !n.url.startsWith(ACTION_SLOT_URL)) return null;
+  return n.url.slice(ACTION_SLOT_URL.length) || null;
+}
 function actionSlotIds(tree) {
   const ids = /* @__PURE__ */ new Set();
-  const visit = (n) => {
-    const node = n;
-    if (!node) return;
-    if (node.type === 2 && node.style === 5 && typeof node.url === "string" && node.url.startsWith(ACTION_SLOT_URL)) {
-      const id = node.url.slice(ACTION_SLOT_URL.length);
-      if (id) ids.add(id);
-    }
-    if (node.accessory) visit(node.accessory);
-    if (Array.isArray(node.components)) node.components.forEach(visit);
-  };
-  tree.forEach(visit);
+  visitComponentsV2(tree, (node) => {
+    const id = actionSlotId(node);
+    if (id) ids.add(id);
+  });
   return ids;
 }
 var interactivePanelSchema = z8.object({
@@ -1087,6 +1204,19 @@ var interactivePanelSchema = z8.object({
       message: `blocos + bot\xF5es/menus somam ${total} componentes; o Discord aceita ${LIMITS.V2_TOTAL_COMPONENTS_MAX}`
     });
   }
+  const selects = new Set(panel.components.filter((c) => c.type === "select").map((c) => c.id));
+  const isSelect = (n) => selects.has(actionSlotId(n) ?? "");
+  visitComponentsV2(panel.componentsV2, (node, path) => {
+    const kids = node.type === 1 ? node.components : [];
+    const sharesRow = kids.some((c) => c.type === 25) && kids.some(isSelect);
+    if (sharesRow || node.type === 26 && isSelect(node)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["componentsV2", ...path],
+        message: 'menu de sele\xE7\xE3o n\xE3o cabe no "\u22EF" nem na mesma linha que ele'
+      });
+    }
+  });
   if (componentsV2TotalChars(panel.componentsV2) > LIMITS.V2_TOTAL_CHARS_MAX) {
     ctx.addIssue({
       code: "custom",
@@ -1329,9 +1459,15 @@ export {
   ROLE_ACTION_REMOVE_MAX,
   actionButtonSchema,
   actionRowSchema,
+  actionRowV2Schema,
+  actionSlotId,
   actionSlotIds,
   allowedMentionsSchema,
   canAddMore,
+  clickableUrlsV2,
+  collapsibleItemSchema,
+  collapsibleSchema,
+  collapsibleSubComponentSchema,
   componentSchema,
   componentV2Schema,
   componentsV2TotalChars,
@@ -1378,7 +1514,9 @@ export {
   linkButtonSchema,
   mediaGallerySchema,
   mediaItemSchema,
+  menuActionItemSchema,
   messageSchema,
+  overflowMenuSchema,
   panelActionSchema,
   panelButtonSchema,
   panelComponentSchema,
@@ -1400,6 +1538,7 @@ export {
   thumbnailSchema,
   timePlaceholderValues,
   urlSchema,
-  usernameSchema
+  usernameSchema,
+  visitComponentsV2
 };
 //# sourceMappingURL=index.js.map

@@ -1068,14 +1068,216 @@ var INVALID_FORMS = [
     }
   }
 ];
+
+// src/fixtures/blocks.ts
+var V2 = 32768;
+var text = (content = "Seja gentil.") => ({ type: 10, content });
+var texts = (n) => Array.from({ length: n }, (_, i) => text(`t${i}`));
+var button = (label = "Site") => ({ type: 2, style: 5, label, url: "https://delfus.app" });
+var buttons = (n) => Array.from({ length: n }, (_, i) => button(`b${i}`));
+var image = { media: { url: "https://delfus.app/a.png" } };
+var thumbnail = (extra = {}) => ({ type: 11, ...image, ...extra });
+var row = (components) => ({ type: 1, components });
+var section = (accessory) => ({ type: 9, components: [text()], accessory });
+var card = (components) => ({ type: 17, components });
+var item = (components = [text()], extra = {}) => ({
+  label: "Regras",
+  components,
+  ...extra
+});
+var items = (n) => Array.from({ length: n }, (_, i) => ({ ...item(), label: `Item ${i}` }));
+var collapsible = (list = [item()]) => ({ type: 24, items: list });
+var menuItem = (extra = {}) => ({
+  type: 26,
+  style: 3,
+  label: "Suporte",
+  url: "https://delfus.app",
+  ...extra
+});
+var menuItems = (n) => Array.from({ length: n }, (_, i) => menuItem({ label: `m${i}` }));
+var menu = (groups2 = [{ components: [menuItem()] }]) => ({ type: 25, groups: groups2 });
+var groups = (n) => Array.from({ length: n }, () => ({ components: [menuItem()] }));
+var v2 = (...components) => ({ flags: V2, components });
+var VALID_BLOCK_MESSAGES = [
+  {
+    name: "bloco que abre e fecha com tudo que cabe num item",
+    message: v2(
+      collapsible([
+        item(
+          [
+            text(),
+            section(thumbnail({ size: 4 })),
+            section(menu()),
+            { type: 12, items: [image] },
+            { type: 14, divider: true },
+            row([button(), menu()])
+          ],
+          { description: "Antes de participar", expanded: true }
+        )
+      ])
+    )
+  },
+  { name: "bloco que abre e fecha dentro do cart\xE3o", message: v2(card([collapsible()])) },
+  { name: "10 itens", message: v2(collapsible(items(10))) },
+  {
+    name: "item com t\xEDtulo e descri\xE7\xE3o de 100",
+    message: v2(collapsible([item([text()], { label: "a".repeat(100), description: "b".repeat(100) })]))
+  },
+  {
+    name: 'menu "\u22EF" com 4 bot\xF5es, grupos com t\xEDtulo e item completo',
+    message: v2(
+      row([
+        ...buttons(4),
+        menu([
+          { label: "g".repeat(80), components: menuItems(5) },
+          {
+            components: [
+              menuItem({ description: "Fale com a equipe", emoji: { name: "\u{1F6DF}" }, disabled: true }),
+              ...menuItems(2)
+            ]
+          }
+        ])
+      ])
+    )
+  },
+  { name: 'menu "\u22EF" ao lado do texto', message: v2(section(menu())) },
+  {
+    name: 'a\xE7\xE3o no "\u22EF": link reservado com o id do componente',
+    message: v2(row([menu([{ components: [menuItem({ url: "https://delfus.app/acao/vip" })] }])]))
+  },
+  {
+    name: "4.000 caracteres somados dentro dos itens",
+    message: v2(collapsible([item([text("a".repeat(2e3))]), item([text("b".repeat(2e3))])]))
+  },
+  // o bloco e o conteúdo contam; os itens, não: 1 + 39
+  { name: "40 componentes com o conte\xFAdo dos itens", message: v2(collapsible([item(texts(20)), item(texts(19))])) },
+  // linha + "⋯" + 8 itens = 10, mais 30 textos
+  { name: '40 componentes com os itens do "\u22EF"', message: v2(row([menu([{ components: menuItems(8) }])]), ...texts(30)) },
+  ...[0, 1, 2, 3, 4].map((size) => ({
+    name: `miniatura de tamanho ${size}`,
+    message: v2(section(thumbnail({ size })))
+  })),
+  { name: "miniatura sem tamanho (formato at\xE9 0.21)", message: v2(section(thumbnail())) }
+];
+var INVALID_BLOCK_MESSAGES = [
+  {
+    name: "bloco que abre e fecha dentro de outro",
+    message: v2(collapsible([item([collapsible()])])),
+    twin: v2(collapsible([item([text()])]))
+  },
+  {
+    name: "cart\xE3o dentro do item",
+    message: v2(collapsible([item([card([text()])])])),
+    twin: v2(card([collapsible([item([text()])])]))
+  },
+  { name: "11 itens", message: v2(collapsible(items(11))), twin: v2(collapsible(items(10))) },
+  { name: "bloco sem itens", message: v2(collapsible([])), twin: v2(collapsible(items(1))) },
+  { name: "item sem conte\xFAdo", message: v2(collapsible([item([])])), twin: v2(collapsible([item()])) },
+  {
+    name: "item sem t\xEDtulo",
+    message: v2(collapsible([item([text()], { label: "" })])),
+    twin: v2(collapsible([item([text()], { label: "a" })]))
+  },
+  {
+    name: "t\xEDtulo do item com 101",
+    message: v2(collapsible([item([text()], { label: "a".repeat(101) })])),
+    twin: v2(collapsible([item([text()], { label: "a".repeat(100) })]))
+  },
+  {
+    name: "descri\xE7\xE3o do item com 101",
+    message: v2(collapsible([item([text()], { description: "a".repeat(101) })])),
+    twin: v2(collapsible([item([text()], { description: "a".repeat(100) })]))
+  },
+  {
+    name: "bot\xE3o com identificador pr\xF3prio dentro do item",
+    message: v2(collapsible([item([row([{ type: 2, style: 1, label: "x", custom_id: "tk_close_7" }])])])),
+    twin: v2(collapsible([item([row([{ type: 2, style: 5, label: "x", url: "https://delfus.app" }])])]))
+  },
+  {
+    name: '9 a\xE7\xF5es no "\u22EF" (grupo s\xF3)',
+    message: v2(row([menu([{ components: menuItems(9) }])])),
+    twin: v2(row([menu([{ components: menuItems(8) }])]))
+  },
+  {
+    name: '9 a\xE7\xF5es no "\u22EF" (somando os grupos)',
+    message: v2(row([menu([{ components: menuItems(4) }, { components: menuItems(5) }])])),
+    twin: v2(row([menu([{ components: menuItems(4) }, { components: menuItems(4) }])]))
+  },
+  { name: '9 grupos no "\u22EF"', message: v2(row([menu(groups(9))])), twin: v2(row([menu(groups(8))])) },
+  { name: '"\u22EF" sem grupo', message: v2(row([menu([])])), twin: v2(row([menu(groups(1))])) },
+  {
+    name: 'grupo vazio no "\u22EF"',
+    message: v2(row([menu([{ components: [] }, { components: [menuItem()] }])])),
+    twin: v2(row([menu([{ components: [menuItem()] }])]))
+  },
+  {
+    name: 'item do "\u22EF" com identificador pr\xF3prio (a\xE7\xE3o de outra parte do bot)',
+    message: v2(row([menu([{ components: [{ type: 26, style: 1, label: "x", custom_id: "tk_close_7" }] }])])),
+    twin: v2(row([menu([{ components: [{ type: 26, style: 3, label: "x", url: "https://delfus.app" }] }])]))
+  },
+  {
+    name: 'item do "\u22EF" de link que tamb\xE9m leva identificador',
+    message: v2(row([menu([{ components: [menuItem({ custom_id: "tk_close_7" })] }])])),
+    twin: v2(row([menu([{ components: [menuItem()] }])]))
+  },
+  {
+    name: 'link do item do "\u22EF" com 513',
+    message: v2(row([menu([{ components: [menuItem({ url: `https://a.co/${"a".repeat(500)}` })] }])])),
+    twin: v2(row([menu([{ components: [menuItem({ url: `https://a.co/${"a".repeat(499)}` })] }])]))
+  },
+  {
+    name: 'link do item do "\u22EF" que n\xE3o \xE9 http',
+    message: v2(row([menu([{ components: [menuItem({ url: "javascript:alert(1)" })] }])])),
+    twin: v2(row([menu([{ components: [menuItem({ url: "http://delfus.app" })] }])]))
+  },
+  {
+    name: 'nome do item do "\u22EF" com 81',
+    message: v2(row([menu([{ components: [menuItem({ label: "a".repeat(81) })] }])])),
+    twin: v2(row([menu([{ components: [menuItem({ label: "a".repeat(80) })] }])]))
+  },
+  {
+    name: '5 bot\xF5es e um "\u22EF" na mesma linha',
+    message: v2(row([...buttons(5), menu()])),
+    twin: v2(row([...buttons(4), menu()]))
+  },
+  { name: '"\u22EF" solto na raiz', message: v2(menu()), twin: v2(row([menu()])) },
+  { name: '"\u22EF" solto no cart\xE3o', message: v2(card([menu()])), twin: v2(card([row([menu()])])) },
+  {
+    name: '"\u22EF" na mensagem cl\xE1ssica (s\xF3 existe em blocos)',
+    message: { content: "oi", components: [row([menu()])] },
+    twin: { content: "oi", components: [row([button()])] }
+  },
+  {
+    name: "mais de 4.000 caracteres somados dentro dos itens",
+    message: v2(collapsible([item([text("a".repeat(2e3))]), item([text("b".repeat(2001))])])),
+    twin: v2(collapsible([item([text("a".repeat(2e3))]), item([text("b".repeat(2e3))])]))
+  },
+  {
+    name: "41 componentes com o conte\xFAdo dos itens",
+    message: v2(collapsible([item(texts(20)), item(texts(20))])),
+    twin: v2(collapsible([item(texts(20)), item(texts(19))]))
+  },
+  {
+    name: '41 componentes com os itens do "\u22EF"',
+    message: v2(row([menu([{ components: menuItems(8) }])]), ...texts(31)),
+    twin: v2(row([menu([{ components: menuItems(8) }])]), ...texts(30))
+  },
+  {
+    name: "miniatura de tamanho 5",
+    message: v2(section(thumbnail({ size: 5 }))),
+    twin: v2(section(thumbnail({ size: 4 })))
+  }
+];
 export {
   EVENT_DROPS_HALLOWEEN_2026,
   EVENT_DROPS_HALLOWEEN_2026_PARSED,
   EVENT_DROPS_INVALID,
+  INVALID_BLOCK_MESSAGES,
   INVALID_FORMS,
   INVALID_MESSAGES,
   INVALID_PANEL_ACTIONS,
   INVALID_SEND_REQUESTS,
+  VALID_BLOCK_MESSAGES,
   VALID_FORMS,
   VALID_MESSAGES,
   VALID_PANEL_ACTIONS,

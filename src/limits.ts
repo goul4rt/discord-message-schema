@@ -43,6 +43,18 @@ export const LIMITS = {
   V2_TEXT_DISPLAY_MAX: 4000,
   /** Soma dos text displays de toda a árvore — análogo aos 6000 dos embeds. */
   V2_TOTAL_CHARS_MAX: 4000,
+
+  /** Bloco que abre e fecha (type 24). Conferido na API em 31/12/2026. */
+  V2_COLLAPSIBLE_ITEMS_MAX: 10,
+  V2_COLLAPSIBLE_LABEL_MAX: 100,
+  V2_COLLAPSIBLE_DESCRIPTION_MAX: 100,
+  /** Menu "⋯" (type 25): 8 itens somando os grupos; o 9º a API recusa. */
+  V2_MENU_ITEMS_MAX: 8,
+  V2_MENU_GROUPS_MAX: 8,
+  V2_MENU_GROUP_LABEL_MAX: 80,
+  V2_MENU_ITEM_LABEL_MAX: 80,
+  V2_MENU_ITEM_DESCRIPTION_MAX: 100,
+  V2_MENU_ITEM_URL_MAX: 512,
 } as const;
 
 export type Limits = typeof LIMITS;

@@ -7,3 +7,4 @@ export {
 } from './event-drops';
 export { VALID_PANEL_ACTIONS, INVALID_PANEL_ACTIONS } from './panel-actions';
 export { VALID_FORMS, INVALID_FORMS } from './forms';
+export { VALID_BLOCK_MESSAGES, INVALID_BLOCK_MESSAGES } from './blocks';

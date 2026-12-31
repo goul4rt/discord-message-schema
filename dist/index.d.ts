@@ -45,6 +45,17 @@ declare const LIMITS: {
     readonly V2_TEXT_DISPLAY_MAX: 4000;
     /** Soma dos text displays de toda a árvore — análogo aos 6000 dos embeds. */
     readonly V2_TOTAL_CHARS_MAX: 4000;
+    /** Bloco que abre e fecha (type 24). Conferido na API em 31/12/2026. */
+    readonly V2_COLLAPSIBLE_ITEMS_MAX: 10;
+    readonly V2_COLLAPSIBLE_LABEL_MAX: 100;
+    readonly V2_COLLAPSIBLE_DESCRIPTION_MAX: 100;
+    /** Menu "⋯" (type 25): 8 itens somando os grupos; o 9º a API recusa. */
+    readonly V2_MENU_ITEMS_MAX: 8;
+    readonly V2_MENU_GROUPS_MAX: 8;
+    readonly V2_MENU_GROUP_LABEL_MAX: 80;
+    readonly V2_MENU_ITEM_LABEL_MAX: 80;
+    readonly V2_MENU_ITEM_DESCRIPTION_MAX: 100;
+    readonly V2_MENU_ITEM_URL_MAX: 512;
 };
 type Limits = typeof LIMITS;
 
@@ -317,8 +328,9 @@ type ActionRow = z.infer<typeof actionRowSchema>;
  *    exige apagar a mensagem e repostar, não dá para editar;
  *  - container não aninha container (um nível só).
  *
- * Não há recursão aqui de propósito — o Discord permite apenas um nível de
- * container, então uma união simples resolve sem `z.lazy`.
+ * Não há recursão aqui de propósito: o Discord permite um nível de container e um
+ * de bloco que abre e fecha, então uniões simples resolvem sem `z.lazy`. O caminho
+ * mais fundo é cartão → bloco → item → conteúdo. Para percorrer, `visitComponentsV2`.
  */
 
 /** `unfurled media item` da API — só a URL importa no nosso uso. */
@@ -338,6 +350,7 @@ declare const thumbnailSchema: z.ZodObject<{
     }, z.core.$strip>;
     description: z.ZodOptional<z.ZodString>;
     spoiler: z.ZodOptional<z.ZodBoolean>;
+    size: z.ZodOptional<z.ZodNumber>;
 }, z.core.$strip>;
 /** type 14 — espaçador, com ou sem linha divisória. */
 declare const separatorSchema: z.ZodObject<{
@@ -356,7 +369,113 @@ declare const mediaGallerySchema: z.ZodObject<{
         spoiler: z.ZodOptional<z.ZodBoolean>;
     }, z.core.$strip>>;
 }, z.core.$strip>;
-/** type 9 — texto com um acessório à direita (thumbnail ou botão). */
+/**
+ * type 26 — item do menu "⋯". Só link: ação usa o link reservado (`ACTION_SLOT_URL` + id do
+ * componente), que o bot troca ao enviar. `custom_id` é recusado, e não só descartado, para
+ * nenhum identificador de outra parte do bot entrar por uma mensagem montada no painel.
+ */
+declare const menuActionItemSchema: z.ZodObject<{
+    type: z.ZodLiteral<26>;
+    style: z.ZodLiteral<3>;
+    label: z.ZodString;
+    url: z.ZodString;
+    description: z.ZodOptional<z.ZodString>;
+    emoji: z.ZodOptional<z.ZodObject<{
+        id: z.ZodOptional<z.ZodString>;
+        name: z.ZodOptional<z.ZodString>;
+        animated: z.ZodOptional<z.ZodBoolean>;
+    }, z.core.$strip>>;
+    disabled: z.ZodOptional<z.ZodBoolean>;
+    custom_id: z.ZodOptional<z.ZodNever>;
+}, z.core.$strip>;
+/** type 25 — menu "⋯": ações e links atrás de um botão, em grupos. */
+declare const overflowMenuSchema: z.ZodObject<{
+    type: z.ZodLiteral<25>;
+    groups: z.ZodArray<z.ZodObject<{
+        label: z.ZodOptional<z.ZodString>;
+        components: z.ZodArray<z.ZodObject<{
+            type: z.ZodLiteral<26>;
+            style: z.ZodLiteral<3>;
+            label: z.ZodString;
+            url: z.ZodString;
+            description: z.ZodOptional<z.ZodString>;
+            emoji: z.ZodOptional<z.ZodObject<{
+                id: z.ZodOptional<z.ZodString>;
+                name: z.ZodOptional<z.ZodString>;
+                animated: z.ZodOptional<z.ZodBoolean>;
+            }, z.core.$strip>>;
+            disabled: z.ZodOptional<z.ZodBoolean>;
+            custom_id: z.ZodOptional<z.ZodNever>;
+        }, z.core.$strip>>;
+    }, z.core.$strip>>;
+}, z.core.$strip>;
+/**
+ * type 1 numa mensagem em blocos: os botões de link de sempre e, ocupando uma das 5 vagas,
+ * o "⋯". A linha da mensagem clássica (`actionRowSchema`) não aceita o "⋯".
+ */
+declare const actionRowV2Schema: z.ZodObject<{
+    type: z.ZodLiteral<1>;
+    components: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+        style: z.ZodLiteral<5>;
+        url: z.ZodString;
+        type: z.ZodLiteral<2>;
+        label: z.ZodOptional<z.ZodString>;
+        emoji: z.ZodOptional<z.ZodObject<{
+            id: z.ZodOptional<z.ZodString>;
+            name: z.ZodOptional<z.ZodString>;
+            animated: z.ZodOptional<z.ZodBoolean>;
+        }, z.core.$strip>>;
+        disabled: z.ZodOptional<z.ZodBoolean>;
+    }, z.core.$strip>, z.ZodObject<{
+        style: z.ZodUnion<readonly [z.ZodLiteral<1>, z.ZodLiteral<2>, z.ZodLiteral<3>, z.ZodLiteral<4>]>;
+        custom_id: z.ZodString;
+        type: z.ZodLiteral<2>;
+        label: z.ZodOptional<z.ZodString>;
+        emoji: z.ZodOptional<z.ZodObject<{
+            id: z.ZodOptional<z.ZodString>;
+            name: z.ZodOptional<z.ZodString>;
+            animated: z.ZodOptional<z.ZodBoolean>;
+        }, z.core.$strip>>;
+        disabled: z.ZodOptional<z.ZodBoolean>;
+    }, z.core.$strip>, z.ZodObject<{
+        type: z.ZodLiteral<3>;
+        custom_id: z.ZodString;
+        placeholder: z.ZodOptional<z.ZodString>;
+        min_values: z.ZodOptional<z.ZodNumber>;
+        max_values: z.ZodOptional<z.ZodNumber>;
+        options: z.ZodArray<z.ZodObject<{
+            label: z.ZodString;
+            value: z.ZodString;
+            description: z.ZodOptional<z.ZodString>;
+            emoji: z.ZodOptional<z.ZodObject<{
+                id: z.ZodOptional<z.ZodString>;
+                name: z.ZodOptional<z.ZodString>;
+                animated: z.ZodOptional<z.ZodBoolean>;
+            }, z.core.$strip>>;
+            default: z.ZodOptional<z.ZodBoolean>;
+        }, z.core.$strip>>;
+    }, z.core.$strip>, z.ZodObject<{
+        type: z.ZodLiteral<25>;
+        groups: z.ZodArray<z.ZodObject<{
+            label: z.ZodOptional<z.ZodString>;
+            components: z.ZodArray<z.ZodObject<{
+                type: z.ZodLiteral<26>;
+                style: z.ZodLiteral<3>;
+                label: z.ZodString;
+                url: z.ZodString;
+                description: z.ZodOptional<z.ZodString>;
+                emoji: z.ZodOptional<z.ZodObject<{
+                    id: z.ZodOptional<z.ZodString>;
+                    name: z.ZodOptional<z.ZodString>;
+                    animated: z.ZodOptional<z.ZodBoolean>;
+                }, z.core.$strip>>;
+                disabled: z.ZodOptional<z.ZodBoolean>;
+                custom_id: z.ZodOptional<z.ZodNever>;
+            }, z.core.$strip>>;
+        }, z.core.$strip>>;
+    }, z.core.$strip>]>>;
+}, z.core.$strip>;
+/** type 9 — texto com um acessório à direita (thumbnail, botão ou "⋯"). */
 declare const sectionSchema: z.ZodObject<{
     type: z.ZodLiteral<9>;
     components: z.ZodArray<z.ZodObject<{
@@ -370,6 +489,7 @@ declare const sectionSchema: z.ZodObject<{
         }, z.core.$strip>;
         description: z.ZodOptional<z.ZodString>;
         spoiler: z.ZodOptional<z.ZodBoolean>;
+        size: z.ZodOptional<z.ZodNumber>;
     }, z.core.$strip>, z.ZodObject<{
         style: z.ZodLiteral<5>;
         url: z.ZodString;
@@ -381,10 +501,29 @@ declare const sectionSchema: z.ZodObject<{
             animated: z.ZodOptional<z.ZodBoolean>;
         }, z.core.$strip>>;
         disabled: z.ZodOptional<z.ZodBoolean>;
+    }, z.core.$strip>, z.ZodObject<{
+        type: z.ZodLiteral<25>;
+        groups: z.ZodArray<z.ZodObject<{
+            label: z.ZodOptional<z.ZodString>;
+            components: z.ZodArray<z.ZodObject<{
+                type: z.ZodLiteral<26>;
+                style: z.ZodLiteral<3>;
+                label: z.ZodString;
+                url: z.ZodString;
+                description: z.ZodOptional<z.ZodString>;
+                emoji: z.ZodOptional<z.ZodObject<{
+                    id: z.ZodOptional<z.ZodString>;
+                    name: z.ZodOptional<z.ZodString>;
+                    animated: z.ZodOptional<z.ZodBoolean>;
+                }, z.core.$strip>>;
+                disabled: z.ZodOptional<z.ZodBoolean>;
+                custom_id: z.ZodOptional<z.ZodNever>;
+            }, z.core.$strip>>;
+        }, z.core.$strip>>;
     }, z.core.$strip>]>;
 }, z.core.$strip>;
-/** Tudo que pode viver dentro de um container (type 17). */
-declare const containerSubComponentSchema: z.ZodUnion<readonly [z.ZodObject<{
+/** O que cabe dentro de um item do bloco que abre e fecha: nem cartão, nem outro bloco desses. */
+declare const collapsibleSubComponentSchema: z.ZodUnion<readonly [z.ZodObject<{
     type: z.ZodLiteral<10>;
     content: z.ZodString;
 }, z.core.$strip>, z.ZodObject<{
@@ -400,6 +539,7 @@ declare const containerSubComponentSchema: z.ZodUnion<readonly [z.ZodObject<{
         }, z.core.$strip>;
         description: z.ZodOptional<z.ZodString>;
         spoiler: z.ZodOptional<z.ZodBoolean>;
+        size: z.ZodOptional<z.ZodNumber>;
     }, z.core.$strip>, z.ZodObject<{
         style: z.ZodLiteral<5>;
         url: z.ZodString;
@@ -411,6 +551,25 @@ declare const containerSubComponentSchema: z.ZodUnion<readonly [z.ZodObject<{
             animated: z.ZodOptional<z.ZodBoolean>;
         }, z.core.$strip>>;
         disabled: z.ZodOptional<z.ZodBoolean>;
+    }, z.core.$strip>, z.ZodObject<{
+        type: z.ZodLiteral<25>;
+        groups: z.ZodArray<z.ZodObject<{
+            label: z.ZodOptional<z.ZodString>;
+            components: z.ZodArray<z.ZodObject<{
+                type: z.ZodLiteral<26>;
+                style: z.ZodLiteral<3>;
+                label: z.ZodString;
+                url: z.ZodString;
+                description: z.ZodOptional<z.ZodString>;
+                emoji: z.ZodOptional<z.ZodObject<{
+                    id: z.ZodOptional<z.ZodString>;
+                    name: z.ZodOptional<z.ZodString>;
+                    animated: z.ZodOptional<z.ZodBoolean>;
+                }, z.core.$strip>>;
+                disabled: z.ZodOptional<z.ZodBoolean>;
+                custom_id: z.ZodOptional<z.ZodNever>;
+            }, z.core.$strip>>;
+        }, z.core.$strip>>;
     }, z.core.$strip>]>;
 }, z.core.$strip>, z.ZodObject<{
     type: z.ZodLiteral<14>;
@@ -466,11 +625,31 @@ declare const containerSubComponentSchema: z.ZodUnion<readonly [z.ZodObject<{
             }, z.core.$strip>>;
             default: z.ZodOptional<z.ZodBoolean>;
         }, z.core.$strip>>;
+    }, z.core.$strip>, z.ZodObject<{
+        type: z.ZodLiteral<25>;
+        groups: z.ZodArray<z.ZodObject<{
+            label: z.ZodOptional<z.ZodString>;
+            components: z.ZodArray<z.ZodObject<{
+                type: z.ZodLiteral<26>;
+                style: z.ZodLiteral<3>;
+                label: z.ZodString;
+                url: z.ZodString;
+                description: z.ZodOptional<z.ZodString>;
+                emoji: z.ZodOptional<z.ZodObject<{
+                    id: z.ZodOptional<z.ZodString>;
+                    name: z.ZodOptional<z.ZodString>;
+                    animated: z.ZodOptional<z.ZodBoolean>;
+                }, z.core.$strip>>;
+                disabled: z.ZodOptional<z.ZodBoolean>;
+                custom_id: z.ZodOptional<z.ZodNever>;
+            }, z.core.$strip>>;
+        }, z.core.$strip>>;
     }, z.core.$strip>]>>;
 }, z.core.$strip>]>;
-/** type 17 — cartão com barra colorida à esquerda. O "embed" do V2. */
-declare const containerSchema: z.ZodObject<{
-    type: z.ZodLiteral<17>;
+declare const collapsibleItemSchema: z.ZodObject<{
+    label: z.ZodString;
+    description: z.ZodOptional<z.ZodString>;
+    expanded: z.ZodOptional<z.ZodBoolean>;
     components: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
         type: z.ZodLiteral<10>;
         content: z.ZodString;
@@ -487,6 +666,7 @@ declare const containerSchema: z.ZodObject<{
             }, z.core.$strip>;
             description: z.ZodOptional<z.ZodString>;
             spoiler: z.ZodOptional<z.ZodBoolean>;
+            size: z.ZodOptional<z.ZodNumber>;
         }, z.core.$strip>, z.ZodObject<{
             style: z.ZodLiteral<5>;
             url: z.ZodString;
@@ -498,6 +678,25 @@ declare const containerSchema: z.ZodObject<{
                 animated: z.ZodOptional<z.ZodBoolean>;
             }, z.core.$strip>>;
             disabled: z.ZodOptional<z.ZodBoolean>;
+        }, z.core.$strip>, z.ZodObject<{
+            type: z.ZodLiteral<25>;
+            groups: z.ZodArray<z.ZodObject<{
+                label: z.ZodOptional<z.ZodString>;
+                components: z.ZodArray<z.ZodObject<{
+                    type: z.ZodLiteral<26>;
+                    style: z.ZodLiteral<3>;
+                    label: z.ZodString;
+                    url: z.ZodString;
+                    description: z.ZodOptional<z.ZodString>;
+                    emoji: z.ZodOptional<z.ZodObject<{
+                        id: z.ZodOptional<z.ZodString>;
+                        name: z.ZodOptional<z.ZodString>;
+                        animated: z.ZodOptional<z.ZodBoolean>;
+                    }, z.core.$strip>>;
+                    disabled: z.ZodOptional<z.ZodBoolean>;
+                    custom_id: z.ZodOptional<z.ZodNever>;
+                }, z.core.$strip>>;
+            }, z.core.$strip>>;
         }, z.core.$strip>]>;
     }, z.core.$strip>, z.ZodObject<{
         type: z.ZodLiteral<14>;
@@ -553,7 +752,669 @@ declare const containerSchema: z.ZodObject<{
                 }, z.core.$strip>>;
                 default: z.ZodOptional<z.ZodBoolean>;
             }, z.core.$strip>>;
+        }, z.core.$strip>, z.ZodObject<{
+            type: z.ZodLiteral<25>;
+            groups: z.ZodArray<z.ZodObject<{
+                label: z.ZodOptional<z.ZodString>;
+                components: z.ZodArray<z.ZodObject<{
+                    type: z.ZodLiteral<26>;
+                    style: z.ZodLiteral<3>;
+                    label: z.ZodString;
+                    url: z.ZodString;
+                    description: z.ZodOptional<z.ZodString>;
+                    emoji: z.ZodOptional<z.ZodObject<{
+                        id: z.ZodOptional<z.ZodString>;
+                        name: z.ZodOptional<z.ZodString>;
+                        animated: z.ZodOptional<z.ZodBoolean>;
+                    }, z.core.$strip>>;
+                    disabled: z.ZodOptional<z.ZodBoolean>;
+                    custom_id: z.ZodOptional<z.ZodNever>;
+                }, z.core.$strip>>;
+            }, z.core.$strip>>;
         }, z.core.$strip>]>>;
+    }, z.core.$strip>]>>;
+}, z.core.$strip>;
+/** type 24 — bloco que abre e fecha. Na raiz ou no cartão. */
+declare const collapsibleSchema: z.ZodObject<{
+    type: z.ZodLiteral<24>;
+    items: z.ZodArray<z.ZodObject<{
+        label: z.ZodString;
+        description: z.ZodOptional<z.ZodString>;
+        expanded: z.ZodOptional<z.ZodBoolean>;
+        components: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+            type: z.ZodLiteral<10>;
+            content: z.ZodString;
+        }, z.core.$strip>, z.ZodObject<{
+            type: z.ZodLiteral<9>;
+            components: z.ZodArray<z.ZodObject<{
+                type: z.ZodLiteral<10>;
+                content: z.ZodString;
+            }, z.core.$strip>>;
+            accessory: z.ZodUnion<readonly [z.ZodObject<{
+                type: z.ZodLiteral<11>;
+                media: z.ZodObject<{
+                    url: z.ZodString;
+                }, z.core.$strip>;
+                description: z.ZodOptional<z.ZodString>;
+                spoiler: z.ZodOptional<z.ZodBoolean>;
+                size: z.ZodOptional<z.ZodNumber>;
+            }, z.core.$strip>, z.ZodObject<{
+                style: z.ZodLiteral<5>;
+                url: z.ZodString;
+                type: z.ZodLiteral<2>;
+                label: z.ZodOptional<z.ZodString>;
+                emoji: z.ZodOptional<z.ZodObject<{
+                    id: z.ZodOptional<z.ZodString>;
+                    name: z.ZodOptional<z.ZodString>;
+                    animated: z.ZodOptional<z.ZodBoolean>;
+                }, z.core.$strip>>;
+                disabled: z.ZodOptional<z.ZodBoolean>;
+            }, z.core.$strip>, z.ZodObject<{
+                type: z.ZodLiteral<25>;
+                groups: z.ZodArray<z.ZodObject<{
+                    label: z.ZodOptional<z.ZodString>;
+                    components: z.ZodArray<z.ZodObject<{
+                        type: z.ZodLiteral<26>;
+                        style: z.ZodLiteral<3>;
+                        label: z.ZodString;
+                        url: z.ZodString;
+                        description: z.ZodOptional<z.ZodString>;
+                        emoji: z.ZodOptional<z.ZodObject<{
+                            id: z.ZodOptional<z.ZodString>;
+                            name: z.ZodOptional<z.ZodString>;
+                            animated: z.ZodOptional<z.ZodBoolean>;
+                        }, z.core.$strip>>;
+                        disabled: z.ZodOptional<z.ZodBoolean>;
+                        custom_id: z.ZodOptional<z.ZodNever>;
+                    }, z.core.$strip>>;
+                }, z.core.$strip>>;
+            }, z.core.$strip>]>;
+        }, z.core.$strip>, z.ZodObject<{
+            type: z.ZodLiteral<14>;
+            divider: z.ZodOptional<z.ZodBoolean>;
+            spacing: z.ZodOptional<z.ZodUnion<readonly [z.ZodLiteral<1>, z.ZodLiteral<2>]>>;
+        }, z.core.$strip>, z.ZodObject<{
+            type: z.ZodLiteral<12>;
+            items: z.ZodArray<z.ZodObject<{
+                media: z.ZodObject<{
+                    url: z.ZodString;
+                }, z.core.$strip>;
+                description: z.ZodOptional<z.ZodString>;
+                spoiler: z.ZodOptional<z.ZodBoolean>;
+            }, z.core.$strip>>;
+        }, z.core.$strip>, z.ZodObject<{
+            type: z.ZodLiteral<1>;
+            components: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+                style: z.ZodLiteral<5>;
+                url: z.ZodString;
+                type: z.ZodLiteral<2>;
+                label: z.ZodOptional<z.ZodString>;
+                emoji: z.ZodOptional<z.ZodObject<{
+                    id: z.ZodOptional<z.ZodString>;
+                    name: z.ZodOptional<z.ZodString>;
+                    animated: z.ZodOptional<z.ZodBoolean>;
+                }, z.core.$strip>>;
+                disabled: z.ZodOptional<z.ZodBoolean>;
+            }, z.core.$strip>, z.ZodObject<{
+                style: z.ZodUnion<readonly [z.ZodLiteral<1>, z.ZodLiteral<2>, z.ZodLiteral<3>, z.ZodLiteral<4>]>;
+                custom_id: z.ZodString;
+                type: z.ZodLiteral<2>;
+                label: z.ZodOptional<z.ZodString>;
+                emoji: z.ZodOptional<z.ZodObject<{
+                    id: z.ZodOptional<z.ZodString>;
+                    name: z.ZodOptional<z.ZodString>;
+                    animated: z.ZodOptional<z.ZodBoolean>;
+                }, z.core.$strip>>;
+                disabled: z.ZodOptional<z.ZodBoolean>;
+            }, z.core.$strip>, z.ZodObject<{
+                type: z.ZodLiteral<3>;
+                custom_id: z.ZodString;
+                placeholder: z.ZodOptional<z.ZodString>;
+                min_values: z.ZodOptional<z.ZodNumber>;
+                max_values: z.ZodOptional<z.ZodNumber>;
+                options: z.ZodArray<z.ZodObject<{
+                    label: z.ZodString;
+                    value: z.ZodString;
+                    description: z.ZodOptional<z.ZodString>;
+                    emoji: z.ZodOptional<z.ZodObject<{
+                        id: z.ZodOptional<z.ZodString>;
+                        name: z.ZodOptional<z.ZodString>;
+                        animated: z.ZodOptional<z.ZodBoolean>;
+                    }, z.core.$strip>>;
+                    default: z.ZodOptional<z.ZodBoolean>;
+                }, z.core.$strip>>;
+            }, z.core.$strip>, z.ZodObject<{
+                type: z.ZodLiteral<25>;
+                groups: z.ZodArray<z.ZodObject<{
+                    label: z.ZodOptional<z.ZodString>;
+                    components: z.ZodArray<z.ZodObject<{
+                        type: z.ZodLiteral<26>;
+                        style: z.ZodLiteral<3>;
+                        label: z.ZodString;
+                        url: z.ZodString;
+                        description: z.ZodOptional<z.ZodString>;
+                        emoji: z.ZodOptional<z.ZodObject<{
+                            id: z.ZodOptional<z.ZodString>;
+                            name: z.ZodOptional<z.ZodString>;
+                            animated: z.ZodOptional<z.ZodBoolean>;
+                        }, z.core.$strip>>;
+                        disabled: z.ZodOptional<z.ZodBoolean>;
+                        custom_id: z.ZodOptional<z.ZodNever>;
+                    }, z.core.$strip>>;
+                }, z.core.$strip>>;
+            }, z.core.$strip>]>>;
+        }, z.core.$strip>]>>;
+    }, z.core.$strip>>;
+}, z.core.$strip>;
+/** Tudo que pode viver dentro de um container (type 17). */
+declare const containerSubComponentSchema: z.ZodUnion<readonly [z.ZodObject<{
+    type: z.ZodLiteral<10>;
+    content: z.ZodString;
+}, z.core.$strip>, z.ZodObject<{
+    type: z.ZodLiteral<9>;
+    components: z.ZodArray<z.ZodObject<{
+        type: z.ZodLiteral<10>;
+        content: z.ZodString;
+    }, z.core.$strip>>;
+    accessory: z.ZodUnion<readonly [z.ZodObject<{
+        type: z.ZodLiteral<11>;
+        media: z.ZodObject<{
+            url: z.ZodString;
+        }, z.core.$strip>;
+        description: z.ZodOptional<z.ZodString>;
+        spoiler: z.ZodOptional<z.ZodBoolean>;
+        size: z.ZodOptional<z.ZodNumber>;
+    }, z.core.$strip>, z.ZodObject<{
+        style: z.ZodLiteral<5>;
+        url: z.ZodString;
+        type: z.ZodLiteral<2>;
+        label: z.ZodOptional<z.ZodString>;
+        emoji: z.ZodOptional<z.ZodObject<{
+            id: z.ZodOptional<z.ZodString>;
+            name: z.ZodOptional<z.ZodString>;
+            animated: z.ZodOptional<z.ZodBoolean>;
+        }, z.core.$strip>>;
+        disabled: z.ZodOptional<z.ZodBoolean>;
+    }, z.core.$strip>, z.ZodObject<{
+        type: z.ZodLiteral<25>;
+        groups: z.ZodArray<z.ZodObject<{
+            label: z.ZodOptional<z.ZodString>;
+            components: z.ZodArray<z.ZodObject<{
+                type: z.ZodLiteral<26>;
+                style: z.ZodLiteral<3>;
+                label: z.ZodString;
+                url: z.ZodString;
+                description: z.ZodOptional<z.ZodString>;
+                emoji: z.ZodOptional<z.ZodObject<{
+                    id: z.ZodOptional<z.ZodString>;
+                    name: z.ZodOptional<z.ZodString>;
+                    animated: z.ZodOptional<z.ZodBoolean>;
+                }, z.core.$strip>>;
+                disabled: z.ZodOptional<z.ZodBoolean>;
+                custom_id: z.ZodOptional<z.ZodNever>;
+            }, z.core.$strip>>;
+        }, z.core.$strip>>;
+    }, z.core.$strip>]>;
+}, z.core.$strip>, z.ZodObject<{
+    type: z.ZodLiteral<14>;
+    divider: z.ZodOptional<z.ZodBoolean>;
+    spacing: z.ZodOptional<z.ZodUnion<readonly [z.ZodLiteral<1>, z.ZodLiteral<2>]>>;
+}, z.core.$strip>, z.ZodObject<{
+    type: z.ZodLiteral<12>;
+    items: z.ZodArray<z.ZodObject<{
+        media: z.ZodObject<{
+            url: z.ZodString;
+        }, z.core.$strip>;
+        description: z.ZodOptional<z.ZodString>;
+        spoiler: z.ZodOptional<z.ZodBoolean>;
+    }, z.core.$strip>>;
+}, z.core.$strip>, z.ZodObject<{
+    type: z.ZodLiteral<1>;
+    components: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+        style: z.ZodLiteral<5>;
+        url: z.ZodString;
+        type: z.ZodLiteral<2>;
+        label: z.ZodOptional<z.ZodString>;
+        emoji: z.ZodOptional<z.ZodObject<{
+            id: z.ZodOptional<z.ZodString>;
+            name: z.ZodOptional<z.ZodString>;
+            animated: z.ZodOptional<z.ZodBoolean>;
+        }, z.core.$strip>>;
+        disabled: z.ZodOptional<z.ZodBoolean>;
+    }, z.core.$strip>, z.ZodObject<{
+        style: z.ZodUnion<readonly [z.ZodLiteral<1>, z.ZodLiteral<2>, z.ZodLiteral<3>, z.ZodLiteral<4>]>;
+        custom_id: z.ZodString;
+        type: z.ZodLiteral<2>;
+        label: z.ZodOptional<z.ZodString>;
+        emoji: z.ZodOptional<z.ZodObject<{
+            id: z.ZodOptional<z.ZodString>;
+            name: z.ZodOptional<z.ZodString>;
+            animated: z.ZodOptional<z.ZodBoolean>;
+        }, z.core.$strip>>;
+        disabled: z.ZodOptional<z.ZodBoolean>;
+    }, z.core.$strip>, z.ZodObject<{
+        type: z.ZodLiteral<3>;
+        custom_id: z.ZodString;
+        placeholder: z.ZodOptional<z.ZodString>;
+        min_values: z.ZodOptional<z.ZodNumber>;
+        max_values: z.ZodOptional<z.ZodNumber>;
+        options: z.ZodArray<z.ZodObject<{
+            label: z.ZodString;
+            value: z.ZodString;
+            description: z.ZodOptional<z.ZodString>;
+            emoji: z.ZodOptional<z.ZodObject<{
+                id: z.ZodOptional<z.ZodString>;
+                name: z.ZodOptional<z.ZodString>;
+                animated: z.ZodOptional<z.ZodBoolean>;
+            }, z.core.$strip>>;
+            default: z.ZodOptional<z.ZodBoolean>;
+        }, z.core.$strip>>;
+    }, z.core.$strip>, z.ZodObject<{
+        type: z.ZodLiteral<25>;
+        groups: z.ZodArray<z.ZodObject<{
+            label: z.ZodOptional<z.ZodString>;
+            components: z.ZodArray<z.ZodObject<{
+                type: z.ZodLiteral<26>;
+                style: z.ZodLiteral<3>;
+                label: z.ZodString;
+                url: z.ZodString;
+                description: z.ZodOptional<z.ZodString>;
+                emoji: z.ZodOptional<z.ZodObject<{
+                    id: z.ZodOptional<z.ZodString>;
+                    name: z.ZodOptional<z.ZodString>;
+                    animated: z.ZodOptional<z.ZodBoolean>;
+                }, z.core.$strip>>;
+                disabled: z.ZodOptional<z.ZodBoolean>;
+                custom_id: z.ZodOptional<z.ZodNever>;
+            }, z.core.$strip>>;
+        }, z.core.$strip>>;
+    }, z.core.$strip>]>>;
+}, z.core.$strip>, z.ZodObject<{
+    type: z.ZodLiteral<24>;
+    items: z.ZodArray<z.ZodObject<{
+        label: z.ZodString;
+        description: z.ZodOptional<z.ZodString>;
+        expanded: z.ZodOptional<z.ZodBoolean>;
+        components: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+            type: z.ZodLiteral<10>;
+            content: z.ZodString;
+        }, z.core.$strip>, z.ZodObject<{
+            type: z.ZodLiteral<9>;
+            components: z.ZodArray<z.ZodObject<{
+                type: z.ZodLiteral<10>;
+                content: z.ZodString;
+            }, z.core.$strip>>;
+            accessory: z.ZodUnion<readonly [z.ZodObject<{
+                type: z.ZodLiteral<11>;
+                media: z.ZodObject<{
+                    url: z.ZodString;
+                }, z.core.$strip>;
+                description: z.ZodOptional<z.ZodString>;
+                spoiler: z.ZodOptional<z.ZodBoolean>;
+                size: z.ZodOptional<z.ZodNumber>;
+            }, z.core.$strip>, z.ZodObject<{
+                style: z.ZodLiteral<5>;
+                url: z.ZodString;
+                type: z.ZodLiteral<2>;
+                label: z.ZodOptional<z.ZodString>;
+                emoji: z.ZodOptional<z.ZodObject<{
+                    id: z.ZodOptional<z.ZodString>;
+                    name: z.ZodOptional<z.ZodString>;
+                    animated: z.ZodOptional<z.ZodBoolean>;
+                }, z.core.$strip>>;
+                disabled: z.ZodOptional<z.ZodBoolean>;
+            }, z.core.$strip>, z.ZodObject<{
+                type: z.ZodLiteral<25>;
+                groups: z.ZodArray<z.ZodObject<{
+                    label: z.ZodOptional<z.ZodString>;
+                    components: z.ZodArray<z.ZodObject<{
+                        type: z.ZodLiteral<26>;
+                        style: z.ZodLiteral<3>;
+                        label: z.ZodString;
+                        url: z.ZodString;
+                        description: z.ZodOptional<z.ZodString>;
+                        emoji: z.ZodOptional<z.ZodObject<{
+                            id: z.ZodOptional<z.ZodString>;
+                            name: z.ZodOptional<z.ZodString>;
+                            animated: z.ZodOptional<z.ZodBoolean>;
+                        }, z.core.$strip>>;
+                        disabled: z.ZodOptional<z.ZodBoolean>;
+                        custom_id: z.ZodOptional<z.ZodNever>;
+                    }, z.core.$strip>>;
+                }, z.core.$strip>>;
+            }, z.core.$strip>]>;
+        }, z.core.$strip>, z.ZodObject<{
+            type: z.ZodLiteral<14>;
+            divider: z.ZodOptional<z.ZodBoolean>;
+            spacing: z.ZodOptional<z.ZodUnion<readonly [z.ZodLiteral<1>, z.ZodLiteral<2>]>>;
+        }, z.core.$strip>, z.ZodObject<{
+            type: z.ZodLiteral<12>;
+            items: z.ZodArray<z.ZodObject<{
+                media: z.ZodObject<{
+                    url: z.ZodString;
+                }, z.core.$strip>;
+                description: z.ZodOptional<z.ZodString>;
+                spoiler: z.ZodOptional<z.ZodBoolean>;
+            }, z.core.$strip>>;
+        }, z.core.$strip>, z.ZodObject<{
+            type: z.ZodLiteral<1>;
+            components: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+                style: z.ZodLiteral<5>;
+                url: z.ZodString;
+                type: z.ZodLiteral<2>;
+                label: z.ZodOptional<z.ZodString>;
+                emoji: z.ZodOptional<z.ZodObject<{
+                    id: z.ZodOptional<z.ZodString>;
+                    name: z.ZodOptional<z.ZodString>;
+                    animated: z.ZodOptional<z.ZodBoolean>;
+                }, z.core.$strip>>;
+                disabled: z.ZodOptional<z.ZodBoolean>;
+            }, z.core.$strip>, z.ZodObject<{
+                style: z.ZodUnion<readonly [z.ZodLiteral<1>, z.ZodLiteral<2>, z.ZodLiteral<3>, z.ZodLiteral<4>]>;
+                custom_id: z.ZodString;
+                type: z.ZodLiteral<2>;
+                label: z.ZodOptional<z.ZodString>;
+                emoji: z.ZodOptional<z.ZodObject<{
+                    id: z.ZodOptional<z.ZodString>;
+                    name: z.ZodOptional<z.ZodString>;
+                    animated: z.ZodOptional<z.ZodBoolean>;
+                }, z.core.$strip>>;
+                disabled: z.ZodOptional<z.ZodBoolean>;
+            }, z.core.$strip>, z.ZodObject<{
+                type: z.ZodLiteral<3>;
+                custom_id: z.ZodString;
+                placeholder: z.ZodOptional<z.ZodString>;
+                min_values: z.ZodOptional<z.ZodNumber>;
+                max_values: z.ZodOptional<z.ZodNumber>;
+                options: z.ZodArray<z.ZodObject<{
+                    label: z.ZodString;
+                    value: z.ZodString;
+                    description: z.ZodOptional<z.ZodString>;
+                    emoji: z.ZodOptional<z.ZodObject<{
+                        id: z.ZodOptional<z.ZodString>;
+                        name: z.ZodOptional<z.ZodString>;
+                        animated: z.ZodOptional<z.ZodBoolean>;
+                    }, z.core.$strip>>;
+                    default: z.ZodOptional<z.ZodBoolean>;
+                }, z.core.$strip>>;
+            }, z.core.$strip>, z.ZodObject<{
+                type: z.ZodLiteral<25>;
+                groups: z.ZodArray<z.ZodObject<{
+                    label: z.ZodOptional<z.ZodString>;
+                    components: z.ZodArray<z.ZodObject<{
+                        type: z.ZodLiteral<26>;
+                        style: z.ZodLiteral<3>;
+                        label: z.ZodString;
+                        url: z.ZodString;
+                        description: z.ZodOptional<z.ZodString>;
+                        emoji: z.ZodOptional<z.ZodObject<{
+                            id: z.ZodOptional<z.ZodString>;
+                            name: z.ZodOptional<z.ZodString>;
+                            animated: z.ZodOptional<z.ZodBoolean>;
+                        }, z.core.$strip>>;
+                        disabled: z.ZodOptional<z.ZodBoolean>;
+                        custom_id: z.ZodOptional<z.ZodNever>;
+                    }, z.core.$strip>>;
+                }, z.core.$strip>>;
+            }, z.core.$strip>]>>;
+        }, z.core.$strip>]>>;
+    }, z.core.$strip>>;
+}, z.core.$strip>]>;
+/** type 17 — cartão com barra colorida à esquerda. O "embed" do V2. */
+declare const containerSchema: z.ZodObject<{
+    type: z.ZodLiteral<17>;
+    components: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+        type: z.ZodLiteral<10>;
+        content: z.ZodString;
+    }, z.core.$strip>, z.ZodObject<{
+        type: z.ZodLiteral<9>;
+        components: z.ZodArray<z.ZodObject<{
+            type: z.ZodLiteral<10>;
+            content: z.ZodString;
+        }, z.core.$strip>>;
+        accessory: z.ZodUnion<readonly [z.ZodObject<{
+            type: z.ZodLiteral<11>;
+            media: z.ZodObject<{
+                url: z.ZodString;
+            }, z.core.$strip>;
+            description: z.ZodOptional<z.ZodString>;
+            spoiler: z.ZodOptional<z.ZodBoolean>;
+            size: z.ZodOptional<z.ZodNumber>;
+        }, z.core.$strip>, z.ZodObject<{
+            style: z.ZodLiteral<5>;
+            url: z.ZodString;
+            type: z.ZodLiteral<2>;
+            label: z.ZodOptional<z.ZodString>;
+            emoji: z.ZodOptional<z.ZodObject<{
+                id: z.ZodOptional<z.ZodString>;
+                name: z.ZodOptional<z.ZodString>;
+                animated: z.ZodOptional<z.ZodBoolean>;
+            }, z.core.$strip>>;
+            disabled: z.ZodOptional<z.ZodBoolean>;
+        }, z.core.$strip>, z.ZodObject<{
+            type: z.ZodLiteral<25>;
+            groups: z.ZodArray<z.ZodObject<{
+                label: z.ZodOptional<z.ZodString>;
+                components: z.ZodArray<z.ZodObject<{
+                    type: z.ZodLiteral<26>;
+                    style: z.ZodLiteral<3>;
+                    label: z.ZodString;
+                    url: z.ZodString;
+                    description: z.ZodOptional<z.ZodString>;
+                    emoji: z.ZodOptional<z.ZodObject<{
+                        id: z.ZodOptional<z.ZodString>;
+                        name: z.ZodOptional<z.ZodString>;
+                        animated: z.ZodOptional<z.ZodBoolean>;
+                    }, z.core.$strip>>;
+                    disabled: z.ZodOptional<z.ZodBoolean>;
+                    custom_id: z.ZodOptional<z.ZodNever>;
+                }, z.core.$strip>>;
+            }, z.core.$strip>>;
+        }, z.core.$strip>]>;
+    }, z.core.$strip>, z.ZodObject<{
+        type: z.ZodLiteral<14>;
+        divider: z.ZodOptional<z.ZodBoolean>;
+        spacing: z.ZodOptional<z.ZodUnion<readonly [z.ZodLiteral<1>, z.ZodLiteral<2>]>>;
+    }, z.core.$strip>, z.ZodObject<{
+        type: z.ZodLiteral<12>;
+        items: z.ZodArray<z.ZodObject<{
+            media: z.ZodObject<{
+                url: z.ZodString;
+            }, z.core.$strip>;
+            description: z.ZodOptional<z.ZodString>;
+            spoiler: z.ZodOptional<z.ZodBoolean>;
+        }, z.core.$strip>>;
+    }, z.core.$strip>, z.ZodObject<{
+        type: z.ZodLiteral<1>;
+        components: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+            style: z.ZodLiteral<5>;
+            url: z.ZodString;
+            type: z.ZodLiteral<2>;
+            label: z.ZodOptional<z.ZodString>;
+            emoji: z.ZodOptional<z.ZodObject<{
+                id: z.ZodOptional<z.ZodString>;
+                name: z.ZodOptional<z.ZodString>;
+                animated: z.ZodOptional<z.ZodBoolean>;
+            }, z.core.$strip>>;
+            disabled: z.ZodOptional<z.ZodBoolean>;
+        }, z.core.$strip>, z.ZodObject<{
+            style: z.ZodUnion<readonly [z.ZodLiteral<1>, z.ZodLiteral<2>, z.ZodLiteral<3>, z.ZodLiteral<4>]>;
+            custom_id: z.ZodString;
+            type: z.ZodLiteral<2>;
+            label: z.ZodOptional<z.ZodString>;
+            emoji: z.ZodOptional<z.ZodObject<{
+                id: z.ZodOptional<z.ZodString>;
+                name: z.ZodOptional<z.ZodString>;
+                animated: z.ZodOptional<z.ZodBoolean>;
+            }, z.core.$strip>>;
+            disabled: z.ZodOptional<z.ZodBoolean>;
+        }, z.core.$strip>, z.ZodObject<{
+            type: z.ZodLiteral<3>;
+            custom_id: z.ZodString;
+            placeholder: z.ZodOptional<z.ZodString>;
+            min_values: z.ZodOptional<z.ZodNumber>;
+            max_values: z.ZodOptional<z.ZodNumber>;
+            options: z.ZodArray<z.ZodObject<{
+                label: z.ZodString;
+                value: z.ZodString;
+                description: z.ZodOptional<z.ZodString>;
+                emoji: z.ZodOptional<z.ZodObject<{
+                    id: z.ZodOptional<z.ZodString>;
+                    name: z.ZodOptional<z.ZodString>;
+                    animated: z.ZodOptional<z.ZodBoolean>;
+                }, z.core.$strip>>;
+                default: z.ZodOptional<z.ZodBoolean>;
+            }, z.core.$strip>>;
+        }, z.core.$strip>, z.ZodObject<{
+            type: z.ZodLiteral<25>;
+            groups: z.ZodArray<z.ZodObject<{
+                label: z.ZodOptional<z.ZodString>;
+                components: z.ZodArray<z.ZodObject<{
+                    type: z.ZodLiteral<26>;
+                    style: z.ZodLiteral<3>;
+                    label: z.ZodString;
+                    url: z.ZodString;
+                    description: z.ZodOptional<z.ZodString>;
+                    emoji: z.ZodOptional<z.ZodObject<{
+                        id: z.ZodOptional<z.ZodString>;
+                        name: z.ZodOptional<z.ZodString>;
+                        animated: z.ZodOptional<z.ZodBoolean>;
+                    }, z.core.$strip>>;
+                    disabled: z.ZodOptional<z.ZodBoolean>;
+                    custom_id: z.ZodOptional<z.ZodNever>;
+                }, z.core.$strip>>;
+            }, z.core.$strip>>;
+        }, z.core.$strip>]>>;
+    }, z.core.$strip>, z.ZodObject<{
+        type: z.ZodLiteral<24>;
+        items: z.ZodArray<z.ZodObject<{
+            label: z.ZodString;
+            description: z.ZodOptional<z.ZodString>;
+            expanded: z.ZodOptional<z.ZodBoolean>;
+            components: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+                type: z.ZodLiteral<10>;
+                content: z.ZodString;
+            }, z.core.$strip>, z.ZodObject<{
+                type: z.ZodLiteral<9>;
+                components: z.ZodArray<z.ZodObject<{
+                    type: z.ZodLiteral<10>;
+                    content: z.ZodString;
+                }, z.core.$strip>>;
+                accessory: z.ZodUnion<readonly [z.ZodObject<{
+                    type: z.ZodLiteral<11>;
+                    media: z.ZodObject<{
+                        url: z.ZodString;
+                    }, z.core.$strip>;
+                    description: z.ZodOptional<z.ZodString>;
+                    spoiler: z.ZodOptional<z.ZodBoolean>;
+                    size: z.ZodOptional<z.ZodNumber>;
+                }, z.core.$strip>, z.ZodObject<{
+                    style: z.ZodLiteral<5>;
+                    url: z.ZodString;
+                    type: z.ZodLiteral<2>;
+                    label: z.ZodOptional<z.ZodString>;
+                    emoji: z.ZodOptional<z.ZodObject<{
+                        id: z.ZodOptional<z.ZodString>;
+                        name: z.ZodOptional<z.ZodString>;
+                        animated: z.ZodOptional<z.ZodBoolean>;
+                    }, z.core.$strip>>;
+                    disabled: z.ZodOptional<z.ZodBoolean>;
+                }, z.core.$strip>, z.ZodObject<{
+                    type: z.ZodLiteral<25>;
+                    groups: z.ZodArray<z.ZodObject<{
+                        label: z.ZodOptional<z.ZodString>;
+                        components: z.ZodArray<z.ZodObject<{
+                            type: z.ZodLiteral<26>;
+                            style: z.ZodLiteral<3>;
+                            label: z.ZodString;
+                            url: z.ZodString;
+                            description: z.ZodOptional<z.ZodString>;
+                            emoji: z.ZodOptional<z.ZodObject<{
+                                id: z.ZodOptional<z.ZodString>;
+                                name: z.ZodOptional<z.ZodString>;
+                                animated: z.ZodOptional<z.ZodBoolean>;
+                            }, z.core.$strip>>;
+                            disabled: z.ZodOptional<z.ZodBoolean>;
+                            custom_id: z.ZodOptional<z.ZodNever>;
+                        }, z.core.$strip>>;
+                    }, z.core.$strip>>;
+                }, z.core.$strip>]>;
+            }, z.core.$strip>, z.ZodObject<{
+                type: z.ZodLiteral<14>;
+                divider: z.ZodOptional<z.ZodBoolean>;
+                spacing: z.ZodOptional<z.ZodUnion<readonly [z.ZodLiteral<1>, z.ZodLiteral<2>]>>;
+            }, z.core.$strip>, z.ZodObject<{
+                type: z.ZodLiteral<12>;
+                items: z.ZodArray<z.ZodObject<{
+                    media: z.ZodObject<{
+                        url: z.ZodString;
+                    }, z.core.$strip>;
+                    description: z.ZodOptional<z.ZodString>;
+                    spoiler: z.ZodOptional<z.ZodBoolean>;
+                }, z.core.$strip>>;
+            }, z.core.$strip>, z.ZodObject<{
+                type: z.ZodLiteral<1>;
+                components: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+                    style: z.ZodLiteral<5>;
+                    url: z.ZodString;
+                    type: z.ZodLiteral<2>;
+                    label: z.ZodOptional<z.ZodString>;
+                    emoji: z.ZodOptional<z.ZodObject<{
+                        id: z.ZodOptional<z.ZodString>;
+                        name: z.ZodOptional<z.ZodString>;
+                        animated: z.ZodOptional<z.ZodBoolean>;
+                    }, z.core.$strip>>;
+                    disabled: z.ZodOptional<z.ZodBoolean>;
+                }, z.core.$strip>, z.ZodObject<{
+                    style: z.ZodUnion<readonly [z.ZodLiteral<1>, z.ZodLiteral<2>, z.ZodLiteral<3>, z.ZodLiteral<4>]>;
+                    custom_id: z.ZodString;
+                    type: z.ZodLiteral<2>;
+                    label: z.ZodOptional<z.ZodString>;
+                    emoji: z.ZodOptional<z.ZodObject<{
+                        id: z.ZodOptional<z.ZodString>;
+                        name: z.ZodOptional<z.ZodString>;
+                        animated: z.ZodOptional<z.ZodBoolean>;
+                    }, z.core.$strip>>;
+                    disabled: z.ZodOptional<z.ZodBoolean>;
+                }, z.core.$strip>, z.ZodObject<{
+                    type: z.ZodLiteral<3>;
+                    custom_id: z.ZodString;
+                    placeholder: z.ZodOptional<z.ZodString>;
+                    min_values: z.ZodOptional<z.ZodNumber>;
+                    max_values: z.ZodOptional<z.ZodNumber>;
+                    options: z.ZodArray<z.ZodObject<{
+                        label: z.ZodString;
+                        value: z.ZodString;
+                        description: z.ZodOptional<z.ZodString>;
+                        emoji: z.ZodOptional<z.ZodObject<{
+                            id: z.ZodOptional<z.ZodString>;
+                            name: z.ZodOptional<z.ZodString>;
+                            animated: z.ZodOptional<z.ZodBoolean>;
+                        }, z.core.$strip>>;
+                        default: z.ZodOptional<z.ZodBoolean>;
+                    }, z.core.$strip>>;
+                }, z.core.$strip>, z.ZodObject<{
+                    type: z.ZodLiteral<25>;
+                    groups: z.ZodArray<z.ZodObject<{
+                        label: z.ZodOptional<z.ZodString>;
+                        components: z.ZodArray<z.ZodObject<{
+                            type: z.ZodLiteral<26>;
+                            style: z.ZodLiteral<3>;
+                            label: z.ZodString;
+                            url: z.ZodString;
+                            description: z.ZodOptional<z.ZodString>;
+                            emoji: z.ZodOptional<z.ZodObject<{
+                                id: z.ZodOptional<z.ZodString>;
+                                name: z.ZodOptional<z.ZodString>;
+                                animated: z.ZodOptional<z.ZodBoolean>;
+                            }, z.core.$strip>>;
+                            disabled: z.ZodOptional<z.ZodBoolean>;
+                            custom_id: z.ZodOptional<z.ZodNever>;
+                        }, z.core.$strip>>;
+                    }, z.core.$strip>>;
+                }, z.core.$strip>]>>;
+            }, z.core.$strip>]>>;
+        }, z.core.$strip>>;
     }, z.core.$strip>]>>;
     accent_color: z.ZodOptional<z.ZodNumber>;
     spoiler: z.ZodOptional<z.ZodBoolean>;
@@ -577,6 +1438,7 @@ declare const componentV2Schema: z.ZodUnion<readonly [z.ZodObject<{
             }, z.core.$strip>;
             description: z.ZodOptional<z.ZodString>;
             spoiler: z.ZodOptional<z.ZodBoolean>;
+            size: z.ZodOptional<z.ZodNumber>;
         }, z.core.$strip>, z.ZodObject<{
             style: z.ZodLiteral<5>;
             url: z.ZodString;
@@ -588,6 +1450,25 @@ declare const componentV2Schema: z.ZodUnion<readonly [z.ZodObject<{
                 animated: z.ZodOptional<z.ZodBoolean>;
             }, z.core.$strip>>;
             disabled: z.ZodOptional<z.ZodBoolean>;
+        }, z.core.$strip>, z.ZodObject<{
+            type: z.ZodLiteral<25>;
+            groups: z.ZodArray<z.ZodObject<{
+                label: z.ZodOptional<z.ZodString>;
+                components: z.ZodArray<z.ZodObject<{
+                    type: z.ZodLiteral<26>;
+                    style: z.ZodLiteral<3>;
+                    label: z.ZodString;
+                    url: z.ZodString;
+                    description: z.ZodOptional<z.ZodString>;
+                    emoji: z.ZodOptional<z.ZodObject<{
+                        id: z.ZodOptional<z.ZodString>;
+                        name: z.ZodOptional<z.ZodString>;
+                        animated: z.ZodOptional<z.ZodBoolean>;
+                    }, z.core.$strip>>;
+                    disabled: z.ZodOptional<z.ZodBoolean>;
+                    custom_id: z.ZodOptional<z.ZodNever>;
+                }, z.core.$strip>>;
+            }, z.core.$strip>>;
         }, z.core.$strip>]>;
     }, z.core.$strip>, z.ZodObject<{
         type: z.ZodLiteral<14>;
@@ -643,7 +1524,156 @@ declare const componentV2Schema: z.ZodUnion<readonly [z.ZodObject<{
                 }, z.core.$strip>>;
                 default: z.ZodOptional<z.ZodBoolean>;
             }, z.core.$strip>>;
+        }, z.core.$strip>, z.ZodObject<{
+            type: z.ZodLiteral<25>;
+            groups: z.ZodArray<z.ZodObject<{
+                label: z.ZodOptional<z.ZodString>;
+                components: z.ZodArray<z.ZodObject<{
+                    type: z.ZodLiteral<26>;
+                    style: z.ZodLiteral<3>;
+                    label: z.ZodString;
+                    url: z.ZodString;
+                    description: z.ZodOptional<z.ZodString>;
+                    emoji: z.ZodOptional<z.ZodObject<{
+                        id: z.ZodOptional<z.ZodString>;
+                        name: z.ZodOptional<z.ZodString>;
+                        animated: z.ZodOptional<z.ZodBoolean>;
+                    }, z.core.$strip>>;
+                    disabled: z.ZodOptional<z.ZodBoolean>;
+                    custom_id: z.ZodOptional<z.ZodNever>;
+                }, z.core.$strip>>;
+            }, z.core.$strip>>;
         }, z.core.$strip>]>>;
+    }, z.core.$strip>, z.ZodObject<{
+        type: z.ZodLiteral<24>;
+        items: z.ZodArray<z.ZodObject<{
+            label: z.ZodString;
+            description: z.ZodOptional<z.ZodString>;
+            expanded: z.ZodOptional<z.ZodBoolean>;
+            components: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+                type: z.ZodLiteral<10>;
+                content: z.ZodString;
+            }, z.core.$strip>, z.ZodObject<{
+                type: z.ZodLiteral<9>;
+                components: z.ZodArray<z.ZodObject<{
+                    type: z.ZodLiteral<10>;
+                    content: z.ZodString;
+                }, z.core.$strip>>;
+                accessory: z.ZodUnion<readonly [z.ZodObject<{
+                    type: z.ZodLiteral<11>;
+                    media: z.ZodObject<{
+                        url: z.ZodString;
+                    }, z.core.$strip>;
+                    description: z.ZodOptional<z.ZodString>;
+                    spoiler: z.ZodOptional<z.ZodBoolean>;
+                    size: z.ZodOptional<z.ZodNumber>;
+                }, z.core.$strip>, z.ZodObject<{
+                    style: z.ZodLiteral<5>;
+                    url: z.ZodString;
+                    type: z.ZodLiteral<2>;
+                    label: z.ZodOptional<z.ZodString>;
+                    emoji: z.ZodOptional<z.ZodObject<{
+                        id: z.ZodOptional<z.ZodString>;
+                        name: z.ZodOptional<z.ZodString>;
+                        animated: z.ZodOptional<z.ZodBoolean>;
+                    }, z.core.$strip>>;
+                    disabled: z.ZodOptional<z.ZodBoolean>;
+                }, z.core.$strip>, z.ZodObject<{
+                    type: z.ZodLiteral<25>;
+                    groups: z.ZodArray<z.ZodObject<{
+                        label: z.ZodOptional<z.ZodString>;
+                        components: z.ZodArray<z.ZodObject<{
+                            type: z.ZodLiteral<26>;
+                            style: z.ZodLiteral<3>;
+                            label: z.ZodString;
+                            url: z.ZodString;
+                            description: z.ZodOptional<z.ZodString>;
+                            emoji: z.ZodOptional<z.ZodObject<{
+                                id: z.ZodOptional<z.ZodString>;
+                                name: z.ZodOptional<z.ZodString>;
+                                animated: z.ZodOptional<z.ZodBoolean>;
+                            }, z.core.$strip>>;
+                            disabled: z.ZodOptional<z.ZodBoolean>;
+                            custom_id: z.ZodOptional<z.ZodNever>;
+                        }, z.core.$strip>>;
+                    }, z.core.$strip>>;
+                }, z.core.$strip>]>;
+            }, z.core.$strip>, z.ZodObject<{
+                type: z.ZodLiteral<14>;
+                divider: z.ZodOptional<z.ZodBoolean>;
+                spacing: z.ZodOptional<z.ZodUnion<readonly [z.ZodLiteral<1>, z.ZodLiteral<2>]>>;
+            }, z.core.$strip>, z.ZodObject<{
+                type: z.ZodLiteral<12>;
+                items: z.ZodArray<z.ZodObject<{
+                    media: z.ZodObject<{
+                        url: z.ZodString;
+                    }, z.core.$strip>;
+                    description: z.ZodOptional<z.ZodString>;
+                    spoiler: z.ZodOptional<z.ZodBoolean>;
+                }, z.core.$strip>>;
+            }, z.core.$strip>, z.ZodObject<{
+                type: z.ZodLiteral<1>;
+                components: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+                    style: z.ZodLiteral<5>;
+                    url: z.ZodString;
+                    type: z.ZodLiteral<2>;
+                    label: z.ZodOptional<z.ZodString>;
+                    emoji: z.ZodOptional<z.ZodObject<{
+                        id: z.ZodOptional<z.ZodString>;
+                        name: z.ZodOptional<z.ZodString>;
+                        animated: z.ZodOptional<z.ZodBoolean>;
+                    }, z.core.$strip>>;
+                    disabled: z.ZodOptional<z.ZodBoolean>;
+                }, z.core.$strip>, z.ZodObject<{
+                    style: z.ZodUnion<readonly [z.ZodLiteral<1>, z.ZodLiteral<2>, z.ZodLiteral<3>, z.ZodLiteral<4>]>;
+                    custom_id: z.ZodString;
+                    type: z.ZodLiteral<2>;
+                    label: z.ZodOptional<z.ZodString>;
+                    emoji: z.ZodOptional<z.ZodObject<{
+                        id: z.ZodOptional<z.ZodString>;
+                        name: z.ZodOptional<z.ZodString>;
+                        animated: z.ZodOptional<z.ZodBoolean>;
+                    }, z.core.$strip>>;
+                    disabled: z.ZodOptional<z.ZodBoolean>;
+                }, z.core.$strip>, z.ZodObject<{
+                    type: z.ZodLiteral<3>;
+                    custom_id: z.ZodString;
+                    placeholder: z.ZodOptional<z.ZodString>;
+                    min_values: z.ZodOptional<z.ZodNumber>;
+                    max_values: z.ZodOptional<z.ZodNumber>;
+                    options: z.ZodArray<z.ZodObject<{
+                        label: z.ZodString;
+                        value: z.ZodString;
+                        description: z.ZodOptional<z.ZodString>;
+                        emoji: z.ZodOptional<z.ZodObject<{
+                            id: z.ZodOptional<z.ZodString>;
+                            name: z.ZodOptional<z.ZodString>;
+                            animated: z.ZodOptional<z.ZodBoolean>;
+                        }, z.core.$strip>>;
+                        default: z.ZodOptional<z.ZodBoolean>;
+                    }, z.core.$strip>>;
+                }, z.core.$strip>, z.ZodObject<{
+                    type: z.ZodLiteral<25>;
+                    groups: z.ZodArray<z.ZodObject<{
+                        label: z.ZodOptional<z.ZodString>;
+                        components: z.ZodArray<z.ZodObject<{
+                            type: z.ZodLiteral<26>;
+                            style: z.ZodLiteral<3>;
+                            label: z.ZodString;
+                            url: z.ZodString;
+                            description: z.ZodOptional<z.ZodString>;
+                            emoji: z.ZodOptional<z.ZodObject<{
+                                id: z.ZodOptional<z.ZodString>;
+                                name: z.ZodOptional<z.ZodString>;
+                                animated: z.ZodOptional<z.ZodBoolean>;
+                            }, z.core.$strip>>;
+                            disabled: z.ZodOptional<z.ZodBoolean>;
+                            custom_id: z.ZodOptional<z.ZodNever>;
+                        }, z.core.$strip>>;
+                    }, z.core.$strip>>;
+                }, z.core.$strip>]>>;
+            }, z.core.$strip>]>>;
+        }, z.core.$strip>>;
     }, z.core.$strip>]>>;
     accent_color: z.ZodOptional<z.ZodNumber>;
     spoiler: z.ZodOptional<z.ZodBoolean>;
@@ -663,6 +1693,7 @@ declare const componentV2Schema: z.ZodUnion<readonly [z.ZodObject<{
         }, z.core.$strip>;
         description: z.ZodOptional<z.ZodString>;
         spoiler: z.ZodOptional<z.ZodBoolean>;
+        size: z.ZodOptional<z.ZodNumber>;
     }, z.core.$strip>, z.ZodObject<{
         style: z.ZodLiteral<5>;
         url: z.ZodString;
@@ -674,6 +1705,25 @@ declare const componentV2Schema: z.ZodUnion<readonly [z.ZodObject<{
             animated: z.ZodOptional<z.ZodBoolean>;
         }, z.core.$strip>>;
         disabled: z.ZodOptional<z.ZodBoolean>;
+    }, z.core.$strip>, z.ZodObject<{
+        type: z.ZodLiteral<25>;
+        groups: z.ZodArray<z.ZodObject<{
+            label: z.ZodOptional<z.ZodString>;
+            components: z.ZodArray<z.ZodObject<{
+                type: z.ZodLiteral<26>;
+                style: z.ZodLiteral<3>;
+                label: z.ZodString;
+                url: z.ZodString;
+                description: z.ZodOptional<z.ZodString>;
+                emoji: z.ZodOptional<z.ZodObject<{
+                    id: z.ZodOptional<z.ZodString>;
+                    name: z.ZodOptional<z.ZodString>;
+                    animated: z.ZodOptional<z.ZodBoolean>;
+                }, z.core.$strip>>;
+                disabled: z.ZodOptional<z.ZodBoolean>;
+                custom_id: z.ZodOptional<z.ZodNever>;
+            }, z.core.$strip>>;
+        }, z.core.$strip>>;
     }, z.core.$strip>]>;
 }, z.core.$strip>, z.ZodObject<{
     type: z.ZodLiteral<14>;
@@ -729,7 +1779,156 @@ declare const componentV2Schema: z.ZodUnion<readonly [z.ZodObject<{
             }, z.core.$strip>>;
             default: z.ZodOptional<z.ZodBoolean>;
         }, z.core.$strip>>;
+    }, z.core.$strip>, z.ZodObject<{
+        type: z.ZodLiteral<25>;
+        groups: z.ZodArray<z.ZodObject<{
+            label: z.ZodOptional<z.ZodString>;
+            components: z.ZodArray<z.ZodObject<{
+                type: z.ZodLiteral<26>;
+                style: z.ZodLiteral<3>;
+                label: z.ZodString;
+                url: z.ZodString;
+                description: z.ZodOptional<z.ZodString>;
+                emoji: z.ZodOptional<z.ZodObject<{
+                    id: z.ZodOptional<z.ZodString>;
+                    name: z.ZodOptional<z.ZodString>;
+                    animated: z.ZodOptional<z.ZodBoolean>;
+                }, z.core.$strip>>;
+                disabled: z.ZodOptional<z.ZodBoolean>;
+                custom_id: z.ZodOptional<z.ZodNever>;
+            }, z.core.$strip>>;
+        }, z.core.$strip>>;
     }, z.core.$strip>]>>;
+}, z.core.$strip>, z.ZodObject<{
+    type: z.ZodLiteral<24>;
+    items: z.ZodArray<z.ZodObject<{
+        label: z.ZodString;
+        description: z.ZodOptional<z.ZodString>;
+        expanded: z.ZodOptional<z.ZodBoolean>;
+        components: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+            type: z.ZodLiteral<10>;
+            content: z.ZodString;
+        }, z.core.$strip>, z.ZodObject<{
+            type: z.ZodLiteral<9>;
+            components: z.ZodArray<z.ZodObject<{
+                type: z.ZodLiteral<10>;
+                content: z.ZodString;
+            }, z.core.$strip>>;
+            accessory: z.ZodUnion<readonly [z.ZodObject<{
+                type: z.ZodLiteral<11>;
+                media: z.ZodObject<{
+                    url: z.ZodString;
+                }, z.core.$strip>;
+                description: z.ZodOptional<z.ZodString>;
+                spoiler: z.ZodOptional<z.ZodBoolean>;
+                size: z.ZodOptional<z.ZodNumber>;
+            }, z.core.$strip>, z.ZodObject<{
+                style: z.ZodLiteral<5>;
+                url: z.ZodString;
+                type: z.ZodLiteral<2>;
+                label: z.ZodOptional<z.ZodString>;
+                emoji: z.ZodOptional<z.ZodObject<{
+                    id: z.ZodOptional<z.ZodString>;
+                    name: z.ZodOptional<z.ZodString>;
+                    animated: z.ZodOptional<z.ZodBoolean>;
+                }, z.core.$strip>>;
+                disabled: z.ZodOptional<z.ZodBoolean>;
+            }, z.core.$strip>, z.ZodObject<{
+                type: z.ZodLiteral<25>;
+                groups: z.ZodArray<z.ZodObject<{
+                    label: z.ZodOptional<z.ZodString>;
+                    components: z.ZodArray<z.ZodObject<{
+                        type: z.ZodLiteral<26>;
+                        style: z.ZodLiteral<3>;
+                        label: z.ZodString;
+                        url: z.ZodString;
+                        description: z.ZodOptional<z.ZodString>;
+                        emoji: z.ZodOptional<z.ZodObject<{
+                            id: z.ZodOptional<z.ZodString>;
+                            name: z.ZodOptional<z.ZodString>;
+                            animated: z.ZodOptional<z.ZodBoolean>;
+                        }, z.core.$strip>>;
+                        disabled: z.ZodOptional<z.ZodBoolean>;
+                        custom_id: z.ZodOptional<z.ZodNever>;
+                    }, z.core.$strip>>;
+                }, z.core.$strip>>;
+            }, z.core.$strip>]>;
+        }, z.core.$strip>, z.ZodObject<{
+            type: z.ZodLiteral<14>;
+            divider: z.ZodOptional<z.ZodBoolean>;
+            spacing: z.ZodOptional<z.ZodUnion<readonly [z.ZodLiteral<1>, z.ZodLiteral<2>]>>;
+        }, z.core.$strip>, z.ZodObject<{
+            type: z.ZodLiteral<12>;
+            items: z.ZodArray<z.ZodObject<{
+                media: z.ZodObject<{
+                    url: z.ZodString;
+                }, z.core.$strip>;
+                description: z.ZodOptional<z.ZodString>;
+                spoiler: z.ZodOptional<z.ZodBoolean>;
+            }, z.core.$strip>>;
+        }, z.core.$strip>, z.ZodObject<{
+            type: z.ZodLiteral<1>;
+            components: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+                style: z.ZodLiteral<5>;
+                url: z.ZodString;
+                type: z.ZodLiteral<2>;
+                label: z.ZodOptional<z.ZodString>;
+                emoji: z.ZodOptional<z.ZodObject<{
+                    id: z.ZodOptional<z.ZodString>;
+                    name: z.ZodOptional<z.ZodString>;
+                    animated: z.ZodOptional<z.ZodBoolean>;
+                }, z.core.$strip>>;
+                disabled: z.ZodOptional<z.ZodBoolean>;
+            }, z.core.$strip>, z.ZodObject<{
+                style: z.ZodUnion<readonly [z.ZodLiteral<1>, z.ZodLiteral<2>, z.ZodLiteral<3>, z.ZodLiteral<4>]>;
+                custom_id: z.ZodString;
+                type: z.ZodLiteral<2>;
+                label: z.ZodOptional<z.ZodString>;
+                emoji: z.ZodOptional<z.ZodObject<{
+                    id: z.ZodOptional<z.ZodString>;
+                    name: z.ZodOptional<z.ZodString>;
+                    animated: z.ZodOptional<z.ZodBoolean>;
+                }, z.core.$strip>>;
+                disabled: z.ZodOptional<z.ZodBoolean>;
+            }, z.core.$strip>, z.ZodObject<{
+                type: z.ZodLiteral<3>;
+                custom_id: z.ZodString;
+                placeholder: z.ZodOptional<z.ZodString>;
+                min_values: z.ZodOptional<z.ZodNumber>;
+                max_values: z.ZodOptional<z.ZodNumber>;
+                options: z.ZodArray<z.ZodObject<{
+                    label: z.ZodString;
+                    value: z.ZodString;
+                    description: z.ZodOptional<z.ZodString>;
+                    emoji: z.ZodOptional<z.ZodObject<{
+                        id: z.ZodOptional<z.ZodString>;
+                        name: z.ZodOptional<z.ZodString>;
+                        animated: z.ZodOptional<z.ZodBoolean>;
+                    }, z.core.$strip>>;
+                    default: z.ZodOptional<z.ZodBoolean>;
+                }, z.core.$strip>>;
+            }, z.core.$strip>, z.ZodObject<{
+                type: z.ZodLiteral<25>;
+                groups: z.ZodArray<z.ZodObject<{
+                    label: z.ZodOptional<z.ZodString>;
+                    components: z.ZodArray<z.ZodObject<{
+                        type: z.ZodLiteral<26>;
+                        style: z.ZodLiteral<3>;
+                        label: z.ZodString;
+                        url: z.ZodString;
+                        description: z.ZodOptional<z.ZodString>;
+                        emoji: z.ZodOptional<z.ZodObject<{
+                            id: z.ZodOptional<z.ZodString>;
+                            name: z.ZodOptional<z.ZodString>;
+                            animated: z.ZodOptional<z.ZodBoolean>;
+                        }, z.core.$strip>>;
+                        disabled: z.ZodOptional<z.ZodBoolean>;
+                        custom_id: z.ZodOptional<z.ZodNever>;
+                    }, z.core.$strip>>;
+                }, z.core.$strip>>;
+            }, z.core.$strip>]>>;
+        }, z.core.$strip>]>>;
+    }, z.core.$strip>>;
 }, z.core.$strip>]>;
 type MediaItem = z.infer<typeof mediaItemSchema>;
 type TextDisplay = z.infer<typeof textDisplaySchema>;
@@ -737,6 +1936,11 @@ type Thumbnail = z.infer<typeof thumbnailSchema>;
 type Separator = z.infer<typeof separatorSchema>;
 type MediaGallery = z.infer<typeof mediaGallerySchema>;
 type Section = z.infer<typeof sectionSchema>;
+type MenuActionItem = z.infer<typeof menuActionItemSchema>;
+type OverflowMenu = z.infer<typeof overflowMenuSchema>;
+type ActionRowV2 = z.infer<typeof actionRowV2Schema>;
+type CollapsibleItem = z.infer<typeof collapsibleItemSchema>;
+type Collapsible = z.infer<typeof collapsibleSchema>;
 type Container = z.infer<typeof containerSchema>;
 type ComponentV2 = z.infer<typeof componentV2Schema>;
 /** `true` se o componente é V2 (qualquer coisa que não seja action row). */
@@ -747,13 +1951,47 @@ declare function isComponentV2(component: {
  * Soma dos caracteres de todo text display da árvore — o Discord tem um teto
  * agregado para mensagens V2, análogo aos 6000 chars dos embeds.
  */
-declare function componentsV2TotalChars(components: ComponentV2[]): number;
+declare function componentsV2TotalChars(components: readonly ComponentV2[]): number;
+/**
+ * Toda URL que a pessoa pode clicar: botões, itens do "⋯" e links no texto
+ * (markdown ou soltos), inclusive em item fechado. É a lista do filtro de link sem login, por
+ * isso o título e a descrição do item entram também: não foi medido se o Discord os
+ * transforma em link, e aqui o erro seguro é listar demais.
+ */
+declare function clickableUrlsV2(components: readonly unknown[]): string[];
 /**
  * Componentes como o Discord conta para o teto de 40: todo nó com `type`
- * numérico, aninhados e acessórios incluídos. Itens de galeria e emojis não
- * têm `type`, então ficam de fora — igual à API.
+ * numérico, aninhados e acessórios incluídos. Itens de galeria, itens do bloco que
+ * abre e fecha, grupos do "⋯" e emojis não têm `type`, então ficam de fora — igual à
+ * API. O "⋯" conta 1 e cada item dele também (documentação; medido só que 40 passa).
  */
 declare function countComponentsV2(value: unknown): number;
+
+/**
+ * O percurso único da árvore de blocos (0.22.0). Tudo que lê ou troca nó passa por aqui:
+ * soma de caracteres, links clicáveis, lugares de ação e a troca de lugares no bot. Quem
+ * percorre à mão não enxerga os itens do bloco que abre e fecha nem os grupos do "⋯".
+ */
+/** Um nó da árvore: qualquer objeto com `type` numérico, validado ou não. */
+interface ComponentNodeV2 {
+    readonly type: number;
+    readonly [key: string]: unknown;
+}
+/** Caminho do nó na árvore original, no formato do `path` do zod. */
+type ComponentPathV2 = readonly (string | number)[];
+/**
+ * Nada = mantém o nó e segue para os filhos. Uma lista = fica no lugar do nó (`[]` apaga);
+ * o que entra não é visitado, nem os filhos do que saiu.
+ */
+type ComponentVisitorV2 = (node: ComponentNodeV2, path: ComponentPathV2) => readonly unknown[] | undefined | void;
+/**
+ * Visita todos os nós na ordem da tela (o pai antes dos filhos) e devolve a árvore com as
+ * trocas; a original não muda. Quem só lê ignora o retorno.
+ *
+ * O que fica sem filho some junto, porque o Discord recusa: linha, cartão, item, bloco,
+ * grupo e "⋯". Texto que perde o item ao lado vira só os textos dele.
+ */
+declare function visitComponentsV2(nodes: readonly unknown[], visit: ComponentVisitorV2, path?: ComponentPathV2): unknown[];
 
 /**
  * Ported and adapted from embed-generator
@@ -863,6 +2101,7 @@ declare const messageSchema: z.ZodObject<{
                 }, z.core.$strip>;
                 description: z.ZodOptional<z.ZodString>;
                 spoiler: z.ZodOptional<z.ZodBoolean>;
+                size: z.ZodOptional<z.ZodNumber>;
             }, z.core.$strip>, z.ZodObject<{
                 style: z.ZodLiteral<5>;
                 url: z.ZodString;
@@ -874,6 +2113,25 @@ declare const messageSchema: z.ZodObject<{
                     animated: z.ZodOptional<z.ZodBoolean>;
                 }, z.core.$strip>>;
                 disabled: z.ZodOptional<z.ZodBoolean>;
+            }, z.core.$strip>, z.ZodObject<{
+                type: z.ZodLiteral<25>;
+                groups: z.ZodArray<z.ZodObject<{
+                    label: z.ZodOptional<z.ZodString>;
+                    components: z.ZodArray<z.ZodObject<{
+                        type: z.ZodLiteral<26>;
+                        style: z.ZodLiteral<3>;
+                        label: z.ZodString;
+                        url: z.ZodString;
+                        description: z.ZodOptional<z.ZodString>;
+                        emoji: z.ZodOptional<z.ZodObject<{
+                            id: z.ZodOptional<z.ZodString>;
+                            name: z.ZodOptional<z.ZodString>;
+                            animated: z.ZodOptional<z.ZodBoolean>;
+                        }, z.core.$strip>>;
+                        disabled: z.ZodOptional<z.ZodBoolean>;
+                        custom_id: z.ZodOptional<z.ZodNever>;
+                    }, z.core.$strip>>;
+                }, z.core.$strip>>;
             }, z.core.$strip>]>;
         }, z.core.$strip>, z.ZodObject<{
             type: z.ZodLiteral<14>;
@@ -929,7 +2187,156 @@ declare const messageSchema: z.ZodObject<{
                     }, z.core.$strip>>;
                     default: z.ZodOptional<z.ZodBoolean>;
                 }, z.core.$strip>>;
+            }, z.core.$strip>, z.ZodObject<{
+                type: z.ZodLiteral<25>;
+                groups: z.ZodArray<z.ZodObject<{
+                    label: z.ZodOptional<z.ZodString>;
+                    components: z.ZodArray<z.ZodObject<{
+                        type: z.ZodLiteral<26>;
+                        style: z.ZodLiteral<3>;
+                        label: z.ZodString;
+                        url: z.ZodString;
+                        description: z.ZodOptional<z.ZodString>;
+                        emoji: z.ZodOptional<z.ZodObject<{
+                            id: z.ZodOptional<z.ZodString>;
+                            name: z.ZodOptional<z.ZodString>;
+                            animated: z.ZodOptional<z.ZodBoolean>;
+                        }, z.core.$strip>>;
+                        disabled: z.ZodOptional<z.ZodBoolean>;
+                        custom_id: z.ZodOptional<z.ZodNever>;
+                    }, z.core.$strip>>;
+                }, z.core.$strip>>;
             }, z.core.$strip>]>>;
+        }, z.core.$strip>, z.ZodObject<{
+            type: z.ZodLiteral<24>;
+            items: z.ZodArray<z.ZodObject<{
+                label: z.ZodString;
+                description: z.ZodOptional<z.ZodString>;
+                expanded: z.ZodOptional<z.ZodBoolean>;
+                components: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+                    type: z.ZodLiteral<10>;
+                    content: z.ZodString;
+                }, z.core.$strip>, z.ZodObject<{
+                    type: z.ZodLiteral<9>;
+                    components: z.ZodArray<z.ZodObject<{
+                        type: z.ZodLiteral<10>;
+                        content: z.ZodString;
+                    }, z.core.$strip>>;
+                    accessory: z.ZodUnion<readonly [z.ZodObject<{
+                        type: z.ZodLiteral<11>;
+                        media: z.ZodObject<{
+                            url: z.ZodString;
+                        }, z.core.$strip>;
+                        description: z.ZodOptional<z.ZodString>;
+                        spoiler: z.ZodOptional<z.ZodBoolean>;
+                        size: z.ZodOptional<z.ZodNumber>;
+                    }, z.core.$strip>, z.ZodObject<{
+                        style: z.ZodLiteral<5>;
+                        url: z.ZodString;
+                        type: z.ZodLiteral<2>;
+                        label: z.ZodOptional<z.ZodString>;
+                        emoji: z.ZodOptional<z.ZodObject<{
+                            id: z.ZodOptional<z.ZodString>;
+                            name: z.ZodOptional<z.ZodString>;
+                            animated: z.ZodOptional<z.ZodBoolean>;
+                        }, z.core.$strip>>;
+                        disabled: z.ZodOptional<z.ZodBoolean>;
+                    }, z.core.$strip>, z.ZodObject<{
+                        type: z.ZodLiteral<25>;
+                        groups: z.ZodArray<z.ZodObject<{
+                            label: z.ZodOptional<z.ZodString>;
+                            components: z.ZodArray<z.ZodObject<{
+                                type: z.ZodLiteral<26>;
+                                style: z.ZodLiteral<3>;
+                                label: z.ZodString;
+                                url: z.ZodString;
+                                description: z.ZodOptional<z.ZodString>;
+                                emoji: z.ZodOptional<z.ZodObject<{
+                                    id: z.ZodOptional<z.ZodString>;
+                                    name: z.ZodOptional<z.ZodString>;
+                                    animated: z.ZodOptional<z.ZodBoolean>;
+                                }, z.core.$strip>>;
+                                disabled: z.ZodOptional<z.ZodBoolean>;
+                                custom_id: z.ZodOptional<z.ZodNever>;
+                            }, z.core.$strip>>;
+                        }, z.core.$strip>>;
+                    }, z.core.$strip>]>;
+                }, z.core.$strip>, z.ZodObject<{
+                    type: z.ZodLiteral<14>;
+                    divider: z.ZodOptional<z.ZodBoolean>;
+                    spacing: z.ZodOptional<z.ZodUnion<readonly [z.ZodLiteral<1>, z.ZodLiteral<2>]>>;
+                }, z.core.$strip>, z.ZodObject<{
+                    type: z.ZodLiteral<12>;
+                    items: z.ZodArray<z.ZodObject<{
+                        media: z.ZodObject<{
+                            url: z.ZodString;
+                        }, z.core.$strip>;
+                        description: z.ZodOptional<z.ZodString>;
+                        spoiler: z.ZodOptional<z.ZodBoolean>;
+                    }, z.core.$strip>>;
+                }, z.core.$strip>, z.ZodObject<{
+                    type: z.ZodLiteral<1>;
+                    components: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+                        style: z.ZodLiteral<5>;
+                        url: z.ZodString;
+                        type: z.ZodLiteral<2>;
+                        label: z.ZodOptional<z.ZodString>;
+                        emoji: z.ZodOptional<z.ZodObject<{
+                            id: z.ZodOptional<z.ZodString>;
+                            name: z.ZodOptional<z.ZodString>;
+                            animated: z.ZodOptional<z.ZodBoolean>;
+                        }, z.core.$strip>>;
+                        disabled: z.ZodOptional<z.ZodBoolean>;
+                    }, z.core.$strip>, z.ZodObject<{
+                        style: z.ZodUnion<readonly [z.ZodLiteral<1>, z.ZodLiteral<2>, z.ZodLiteral<3>, z.ZodLiteral<4>]>;
+                        custom_id: z.ZodString;
+                        type: z.ZodLiteral<2>;
+                        label: z.ZodOptional<z.ZodString>;
+                        emoji: z.ZodOptional<z.ZodObject<{
+                            id: z.ZodOptional<z.ZodString>;
+                            name: z.ZodOptional<z.ZodString>;
+                            animated: z.ZodOptional<z.ZodBoolean>;
+                        }, z.core.$strip>>;
+                        disabled: z.ZodOptional<z.ZodBoolean>;
+                    }, z.core.$strip>, z.ZodObject<{
+                        type: z.ZodLiteral<3>;
+                        custom_id: z.ZodString;
+                        placeholder: z.ZodOptional<z.ZodString>;
+                        min_values: z.ZodOptional<z.ZodNumber>;
+                        max_values: z.ZodOptional<z.ZodNumber>;
+                        options: z.ZodArray<z.ZodObject<{
+                            label: z.ZodString;
+                            value: z.ZodString;
+                            description: z.ZodOptional<z.ZodString>;
+                            emoji: z.ZodOptional<z.ZodObject<{
+                                id: z.ZodOptional<z.ZodString>;
+                                name: z.ZodOptional<z.ZodString>;
+                                animated: z.ZodOptional<z.ZodBoolean>;
+                            }, z.core.$strip>>;
+                            default: z.ZodOptional<z.ZodBoolean>;
+                        }, z.core.$strip>>;
+                    }, z.core.$strip>, z.ZodObject<{
+                        type: z.ZodLiteral<25>;
+                        groups: z.ZodArray<z.ZodObject<{
+                            label: z.ZodOptional<z.ZodString>;
+                            components: z.ZodArray<z.ZodObject<{
+                                type: z.ZodLiteral<26>;
+                                style: z.ZodLiteral<3>;
+                                label: z.ZodString;
+                                url: z.ZodString;
+                                description: z.ZodOptional<z.ZodString>;
+                                emoji: z.ZodOptional<z.ZodObject<{
+                                    id: z.ZodOptional<z.ZodString>;
+                                    name: z.ZodOptional<z.ZodString>;
+                                    animated: z.ZodOptional<z.ZodBoolean>;
+                                }, z.core.$strip>>;
+                                disabled: z.ZodOptional<z.ZodBoolean>;
+                                custom_id: z.ZodOptional<z.ZodNever>;
+                            }, z.core.$strip>>;
+                        }, z.core.$strip>>;
+                    }, z.core.$strip>]>>;
+                }, z.core.$strip>]>>;
+            }, z.core.$strip>>;
         }, z.core.$strip>]>>;
         accent_color: z.ZodOptional<z.ZodNumber>;
         spoiler: z.ZodOptional<z.ZodBoolean>;
@@ -949,6 +2356,7 @@ declare const messageSchema: z.ZodObject<{
             }, z.core.$strip>;
             description: z.ZodOptional<z.ZodString>;
             spoiler: z.ZodOptional<z.ZodBoolean>;
+            size: z.ZodOptional<z.ZodNumber>;
         }, z.core.$strip>, z.ZodObject<{
             style: z.ZodLiteral<5>;
             url: z.ZodString;
@@ -960,6 +2368,25 @@ declare const messageSchema: z.ZodObject<{
                 animated: z.ZodOptional<z.ZodBoolean>;
             }, z.core.$strip>>;
             disabled: z.ZodOptional<z.ZodBoolean>;
+        }, z.core.$strip>, z.ZodObject<{
+            type: z.ZodLiteral<25>;
+            groups: z.ZodArray<z.ZodObject<{
+                label: z.ZodOptional<z.ZodString>;
+                components: z.ZodArray<z.ZodObject<{
+                    type: z.ZodLiteral<26>;
+                    style: z.ZodLiteral<3>;
+                    label: z.ZodString;
+                    url: z.ZodString;
+                    description: z.ZodOptional<z.ZodString>;
+                    emoji: z.ZodOptional<z.ZodObject<{
+                        id: z.ZodOptional<z.ZodString>;
+                        name: z.ZodOptional<z.ZodString>;
+                        animated: z.ZodOptional<z.ZodBoolean>;
+                    }, z.core.$strip>>;
+                    disabled: z.ZodOptional<z.ZodBoolean>;
+                    custom_id: z.ZodOptional<z.ZodNever>;
+                }, z.core.$strip>>;
+            }, z.core.$strip>>;
         }, z.core.$strip>]>;
     }, z.core.$strip>, z.ZodObject<{
         type: z.ZodLiteral<14>;
@@ -1015,7 +2442,156 @@ declare const messageSchema: z.ZodObject<{
                 }, z.core.$strip>>;
                 default: z.ZodOptional<z.ZodBoolean>;
             }, z.core.$strip>>;
+        }, z.core.$strip>, z.ZodObject<{
+            type: z.ZodLiteral<25>;
+            groups: z.ZodArray<z.ZodObject<{
+                label: z.ZodOptional<z.ZodString>;
+                components: z.ZodArray<z.ZodObject<{
+                    type: z.ZodLiteral<26>;
+                    style: z.ZodLiteral<3>;
+                    label: z.ZodString;
+                    url: z.ZodString;
+                    description: z.ZodOptional<z.ZodString>;
+                    emoji: z.ZodOptional<z.ZodObject<{
+                        id: z.ZodOptional<z.ZodString>;
+                        name: z.ZodOptional<z.ZodString>;
+                        animated: z.ZodOptional<z.ZodBoolean>;
+                    }, z.core.$strip>>;
+                    disabled: z.ZodOptional<z.ZodBoolean>;
+                    custom_id: z.ZodOptional<z.ZodNever>;
+                }, z.core.$strip>>;
+            }, z.core.$strip>>;
         }, z.core.$strip>]>>;
+    }, z.core.$strip>, z.ZodObject<{
+        type: z.ZodLiteral<24>;
+        items: z.ZodArray<z.ZodObject<{
+            label: z.ZodString;
+            description: z.ZodOptional<z.ZodString>;
+            expanded: z.ZodOptional<z.ZodBoolean>;
+            components: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+                type: z.ZodLiteral<10>;
+                content: z.ZodString;
+            }, z.core.$strip>, z.ZodObject<{
+                type: z.ZodLiteral<9>;
+                components: z.ZodArray<z.ZodObject<{
+                    type: z.ZodLiteral<10>;
+                    content: z.ZodString;
+                }, z.core.$strip>>;
+                accessory: z.ZodUnion<readonly [z.ZodObject<{
+                    type: z.ZodLiteral<11>;
+                    media: z.ZodObject<{
+                        url: z.ZodString;
+                    }, z.core.$strip>;
+                    description: z.ZodOptional<z.ZodString>;
+                    spoiler: z.ZodOptional<z.ZodBoolean>;
+                    size: z.ZodOptional<z.ZodNumber>;
+                }, z.core.$strip>, z.ZodObject<{
+                    style: z.ZodLiteral<5>;
+                    url: z.ZodString;
+                    type: z.ZodLiteral<2>;
+                    label: z.ZodOptional<z.ZodString>;
+                    emoji: z.ZodOptional<z.ZodObject<{
+                        id: z.ZodOptional<z.ZodString>;
+                        name: z.ZodOptional<z.ZodString>;
+                        animated: z.ZodOptional<z.ZodBoolean>;
+                    }, z.core.$strip>>;
+                    disabled: z.ZodOptional<z.ZodBoolean>;
+                }, z.core.$strip>, z.ZodObject<{
+                    type: z.ZodLiteral<25>;
+                    groups: z.ZodArray<z.ZodObject<{
+                        label: z.ZodOptional<z.ZodString>;
+                        components: z.ZodArray<z.ZodObject<{
+                            type: z.ZodLiteral<26>;
+                            style: z.ZodLiteral<3>;
+                            label: z.ZodString;
+                            url: z.ZodString;
+                            description: z.ZodOptional<z.ZodString>;
+                            emoji: z.ZodOptional<z.ZodObject<{
+                                id: z.ZodOptional<z.ZodString>;
+                                name: z.ZodOptional<z.ZodString>;
+                                animated: z.ZodOptional<z.ZodBoolean>;
+                            }, z.core.$strip>>;
+                            disabled: z.ZodOptional<z.ZodBoolean>;
+                            custom_id: z.ZodOptional<z.ZodNever>;
+                        }, z.core.$strip>>;
+                    }, z.core.$strip>>;
+                }, z.core.$strip>]>;
+            }, z.core.$strip>, z.ZodObject<{
+                type: z.ZodLiteral<14>;
+                divider: z.ZodOptional<z.ZodBoolean>;
+                spacing: z.ZodOptional<z.ZodUnion<readonly [z.ZodLiteral<1>, z.ZodLiteral<2>]>>;
+            }, z.core.$strip>, z.ZodObject<{
+                type: z.ZodLiteral<12>;
+                items: z.ZodArray<z.ZodObject<{
+                    media: z.ZodObject<{
+                        url: z.ZodString;
+                    }, z.core.$strip>;
+                    description: z.ZodOptional<z.ZodString>;
+                    spoiler: z.ZodOptional<z.ZodBoolean>;
+                }, z.core.$strip>>;
+            }, z.core.$strip>, z.ZodObject<{
+                type: z.ZodLiteral<1>;
+                components: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+                    style: z.ZodLiteral<5>;
+                    url: z.ZodString;
+                    type: z.ZodLiteral<2>;
+                    label: z.ZodOptional<z.ZodString>;
+                    emoji: z.ZodOptional<z.ZodObject<{
+                        id: z.ZodOptional<z.ZodString>;
+                        name: z.ZodOptional<z.ZodString>;
+                        animated: z.ZodOptional<z.ZodBoolean>;
+                    }, z.core.$strip>>;
+                    disabled: z.ZodOptional<z.ZodBoolean>;
+                }, z.core.$strip>, z.ZodObject<{
+                    style: z.ZodUnion<readonly [z.ZodLiteral<1>, z.ZodLiteral<2>, z.ZodLiteral<3>, z.ZodLiteral<4>]>;
+                    custom_id: z.ZodString;
+                    type: z.ZodLiteral<2>;
+                    label: z.ZodOptional<z.ZodString>;
+                    emoji: z.ZodOptional<z.ZodObject<{
+                        id: z.ZodOptional<z.ZodString>;
+                        name: z.ZodOptional<z.ZodString>;
+                        animated: z.ZodOptional<z.ZodBoolean>;
+                    }, z.core.$strip>>;
+                    disabled: z.ZodOptional<z.ZodBoolean>;
+                }, z.core.$strip>, z.ZodObject<{
+                    type: z.ZodLiteral<3>;
+                    custom_id: z.ZodString;
+                    placeholder: z.ZodOptional<z.ZodString>;
+                    min_values: z.ZodOptional<z.ZodNumber>;
+                    max_values: z.ZodOptional<z.ZodNumber>;
+                    options: z.ZodArray<z.ZodObject<{
+                        label: z.ZodString;
+                        value: z.ZodString;
+                        description: z.ZodOptional<z.ZodString>;
+                        emoji: z.ZodOptional<z.ZodObject<{
+                            id: z.ZodOptional<z.ZodString>;
+                            name: z.ZodOptional<z.ZodString>;
+                            animated: z.ZodOptional<z.ZodBoolean>;
+                        }, z.core.$strip>>;
+                        default: z.ZodOptional<z.ZodBoolean>;
+                    }, z.core.$strip>>;
+                }, z.core.$strip>, z.ZodObject<{
+                    type: z.ZodLiteral<25>;
+                    groups: z.ZodArray<z.ZodObject<{
+                        label: z.ZodOptional<z.ZodString>;
+                        components: z.ZodArray<z.ZodObject<{
+                            type: z.ZodLiteral<26>;
+                            style: z.ZodLiteral<3>;
+                            label: z.ZodString;
+                            url: z.ZodString;
+                            description: z.ZodOptional<z.ZodString>;
+                            emoji: z.ZodOptional<z.ZodObject<{
+                                id: z.ZodOptional<z.ZodString>;
+                                name: z.ZodOptional<z.ZodString>;
+                                animated: z.ZodOptional<z.ZodBoolean>;
+                            }, z.core.$strip>>;
+                            disabled: z.ZodOptional<z.ZodBoolean>;
+                            custom_id: z.ZodOptional<z.ZodNever>;
+                        }, z.core.$strip>>;
+                    }, z.core.$strip>>;
+                }, z.core.$strip>]>>;
+            }, z.core.$strip>]>>;
+        }, z.core.$strip>>;
     }, z.core.$strip>]>]>>>;
     flags: z.ZodOptional<z.ZodNumber>;
     allowed_mentions: z.ZodOptional<z.ZodObject<{
@@ -1146,6 +2722,7 @@ declare const sendMessageRequestSchema: z.ZodObject<{
                     }, z.core.$strip>;
                     description: z.ZodOptional<z.ZodString>;
                     spoiler: z.ZodOptional<z.ZodBoolean>;
+                    size: z.ZodOptional<z.ZodNumber>;
                 }, z.core.$strip>, z.ZodObject<{
                     style: z.ZodLiteral<5>;
                     url: z.ZodString;
@@ -1157,6 +2734,25 @@ declare const sendMessageRequestSchema: z.ZodObject<{
                         animated: z.ZodOptional<z.ZodBoolean>;
                     }, z.core.$strip>>;
                     disabled: z.ZodOptional<z.ZodBoolean>;
+                }, z.core.$strip>, z.ZodObject<{
+                    type: z.ZodLiteral<25>;
+                    groups: z.ZodArray<z.ZodObject<{
+                        label: z.ZodOptional<z.ZodString>;
+                        components: z.ZodArray<z.ZodObject<{
+                            type: z.ZodLiteral<26>;
+                            style: z.ZodLiteral<3>;
+                            label: z.ZodString;
+                            url: z.ZodString;
+                            description: z.ZodOptional<z.ZodString>;
+                            emoji: z.ZodOptional<z.ZodObject<{
+                                id: z.ZodOptional<z.ZodString>;
+                                name: z.ZodOptional<z.ZodString>;
+                                animated: z.ZodOptional<z.ZodBoolean>;
+                            }, z.core.$strip>>;
+                            disabled: z.ZodOptional<z.ZodBoolean>;
+                            custom_id: z.ZodOptional<z.ZodNever>;
+                        }, z.core.$strip>>;
+                    }, z.core.$strip>>;
                 }, z.core.$strip>]>;
             }, z.core.$strip>, z.ZodObject<{
                 type: z.ZodLiteral<14>;
@@ -1212,7 +2808,156 @@ declare const sendMessageRequestSchema: z.ZodObject<{
                         }, z.core.$strip>>;
                         default: z.ZodOptional<z.ZodBoolean>;
                     }, z.core.$strip>>;
+                }, z.core.$strip>, z.ZodObject<{
+                    type: z.ZodLiteral<25>;
+                    groups: z.ZodArray<z.ZodObject<{
+                        label: z.ZodOptional<z.ZodString>;
+                        components: z.ZodArray<z.ZodObject<{
+                            type: z.ZodLiteral<26>;
+                            style: z.ZodLiteral<3>;
+                            label: z.ZodString;
+                            url: z.ZodString;
+                            description: z.ZodOptional<z.ZodString>;
+                            emoji: z.ZodOptional<z.ZodObject<{
+                                id: z.ZodOptional<z.ZodString>;
+                                name: z.ZodOptional<z.ZodString>;
+                                animated: z.ZodOptional<z.ZodBoolean>;
+                            }, z.core.$strip>>;
+                            disabled: z.ZodOptional<z.ZodBoolean>;
+                            custom_id: z.ZodOptional<z.ZodNever>;
+                        }, z.core.$strip>>;
+                    }, z.core.$strip>>;
                 }, z.core.$strip>]>>;
+            }, z.core.$strip>, z.ZodObject<{
+                type: z.ZodLiteral<24>;
+                items: z.ZodArray<z.ZodObject<{
+                    label: z.ZodString;
+                    description: z.ZodOptional<z.ZodString>;
+                    expanded: z.ZodOptional<z.ZodBoolean>;
+                    components: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+                        type: z.ZodLiteral<10>;
+                        content: z.ZodString;
+                    }, z.core.$strip>, z.ZodObject<{
+                        type: z.ZodLiteral<9>;
+                        components: z.ZodArray<z.ZodObject<{
+                            type: z.ZodLiteral<10>;
+                            content: z.ZodString;
+                        }, z.core.$strip>>;
+                        accessory: z.ZodUnion<readonly [z.ZodObject<{
+                            type: z.ZodLiteral<11>;
+                            media: z.ZodObject<{
+                                url: z.ZodString;
+                            }, z.core.$strip>;
+                            description: z.ZodOptional<z.ZodString>;
+                            spoiler: z.ZodOptional<z.ZodBoolean>;
+                            size: z.ZodOptional<z.ZodNumber>;
+                        }, z.core.$strip>, z.ZodObject<{
+                            style: z.ZodLiteral<5>;
+                            url: z.ZodString;
+                            type: z.ZodLiteral<2>;
+                            label: z.ZodOptional<z.ZodString>;
+                            emoji: z.ZodOptional<z.ZodObject<{
+                                id: z.ZodOptional<z.ZodString>;
+                                name: z.ZodOptional<z.ZodString>;
+                                animated: z.ZodOptional<z.ZodBoolean>;
+                            }, z.core.$strip>>;
+                            disabled: z.ZodOptional<z.ZodBoolean>;
+                        }, z.core.$strip>, z.ZodObject<{
+                            type: z.ZodLiteral<25>;
+                            groups: z.ZodArray<z.ZodObject<{
+                                label: z.ZodOptional<z.ZodString>;
+                                components: z.ZodArray<z.ZodObject<{
+                                    type: z.ZodLiteral<26>;
+                                    style: z.ZodLiteral<3>;
+                                    label: z.ZodString;
+                                    url: z.ZodString;
+                                    description: z.ZodOptional<z.ZodString>;
+                                    emoji: z.ZodOptional<z.ZodObject<{
+                                        id: z.ZodOptional<z.ZodString>;
+                                        name: z.ZodOptional<z.ZodString>;
+                                        animated: z.ZodOptional<z.ZodBoolean>;
+                                    }, z.core.$strip>>;
+                                    disabled: z.ZodOptional<z.ZodBoolean>;
+                                    custom_id: z.ZodOptional<z.ZodNever>;
+                                }, z.core.$strip>>;
+                            }, z.core.$strip>>;
+                        }, z.core.$strip>]>;
+                    }, z.core.$strip>, z.ZodObject<{
+                        type: z.ZodLiteral<14>;
+                        divider: z.ZodOptional<z.ZodBoolean>;
+                        spacing: z.ZodOptional<z.ZodUnion<readonly [z.ZodLiteral<1>, z.ZodLiteral<2>]>>;
+                    }, z.core.$strip>, z.ZodObject<{
+                        type: z.ZodLiteral<12>;
+                        items: z.ZodArray<z.ZodObject<{
+                            media: z.ZodObject<{
+                                url: z.ZodString;
+                            }, z.core.$strip>;
+                            description: z.ZodOptional<z.ZodString>;
+                            spoiler: z.ZodOptional<z.ZodBoolean>;
+                        }, z.core.$strip>>;
+                    }, z.core.$strip>, z.ZodObject<{
+                        type: z.ZodLiteral<1>;
+                        components: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+                            style: z.ZodLiteral<5>;
+                            url: z.ZodString;
+                            type: z.ZodLiteral<2>;
+                            label: z.ZodOptional<z.ZodString>;
+                            emoji: z.ZodOptional<z.ZodObject<{
+                                id: z.ZodOptional<z.ZodString>;
+                                name: z.ZodOptional<z.ZodString>;
+                                animated: z.ZodOptional<z.ZodBoolean>;
+                            }, z.core.$strip>>;
+                            disabled: z.ZodOptional<z.ZodBoolean>;
+                        }, z.core.$strip>, z.ZodObject<{
+                            style: z.ZodUnion<readonly [z.ZodLiteral<1>, z.ZodLiteral<2>, z.ZodLiteral<3>, z.ZodLiteral<4>]>;
+                            custom_id: z.ZodString;
+                            type: z.ZodLiteral<2>;
+                            label: z.ZodOptional<z.ZodString>;
+                            emoji: z.ZodOptional<z.ZodObject<{
+                                id: z.ZodOptional<z.ZodString>;
+                                name: z.ZodOptional<z.ZodString>;
+                                animated: z.ZodOptional<z.ZodBoolean>;
+                            }, z.core.$strip>>;
+                            disabled: z.ZodOptional<z.ZodBoolean>;
+                        }, z.core.$strip>, z.ZodObject<{
+                            type: z.ZodLiteral<3>;
+                            custom_id: z.ZodString;
+                            placeholder: z.ZodOptional<z.ZodString>;
+                            min_values: z.ZodOptional<z.ZodNumber>;
+                            max_values: z.ZodOptional<z.ZodNumber>;
+                            options: z.ZodArray<z.ZodObject<{
+                                label: z.ZodString;
+                                value: z.ZodString;
+                                description: z.ZodOptional<z.ZodString>;
+                                emoji: z.ZodOptional<z.ZodObject<{
+                                    id: z.ZodOptional<z.ZodString>;
+                                    name: z.ZodOptional<z.ZodString>;
+                                    animated: z.ZodOptional<z.ZodBoolean>;
+                                }, z.core.$strip>>;
+                                default: z.ZodOptional<z.ZodBoolean>;
+                            }, z.core.$strip>>;
+                        }, z.core.$strip>, z.ZodObject<{
+                            type: z.ZodLiteral<25>;
+                            groups: z.ZodArray<z.ZodObject<{
+                                label: z.ZodOptional<z.ZodString>;
+                                components: z.ZodArray<z.ZodObject<{
+                                    type: z.ZodLiteral<26>;
+                                    style: z.ZodLiteral<3>;
+                                    label: z.ZodString;
+                                    url: z.ZodString;
+                                    description: z.ZodOptional<z.ZodString>;
+                                    emoji: z.ZodOptional<z.ZodObject<{
+                                        id: z.ZodOptional<z.ZodString>;
+                                        name: z.ZodOptional<z.ZodString>;
+                                        animated: z.ZodOptional<z.ZodBoolean>;
+                                    }, z.core.$strip>>;
+                                    disabled: z.ZodOptional<z.ZodBoolean>;
+                                    custom_id: z.ZodOptional<z.ZodNever>;
+                                }, z.core.$strip>>;
+                            }, z.core.$strip>>;
+                        }, z.core.$strip>]>>;
+                    }, z.core.$strip>]>>;
+                }, z.core.$strip>>;
             }, z.core.$strip>]>>;
             accent_color: z.ZodOptional<z.ZodNumber>;
             spoiler: z.ZodOptional<z.ZodBoolean>;
@@ -1232,6 +2977,7 @@ declare const sendMessageRequestSchema: z.ZodObject<{
                 }, z.core.$strip>;
                 description: z.ZodOptional<z.ZodString>;
                 spoiler: z.ZodOptional<z.ZodBoolean>;
+                size: z.ZodOptional<z.ZodNumber>;
             }, z.core.$strip>, z.ZodObject<{
                 style: z.ZodLiteral<5>;
                 url: z.ZodString;
@@ -1243,6 +2989,25 @@ declare const sendMessageRequestSchema: z.ZodObject<{
                     animated: z.ZodOptional<z.ZodBoolean>;
                 }, z.core.$strip>>;
                 disabled: z.ZodOptional<z.ZodBoolean>;
+            }, z.core.$strip>, z.ZodObject<{
+                type: z.ZodLiteral<25>;
+                groups: z.ZodArray<z.ZodObject<{
+                    label: z.ZodOptional<z.ZodString>;
+                    components: z.ZodArray<z.ZodObject<{
+                        type: z.ZodLiteral<26>;
+                        style: z.ZodLiteral<3>;
+                        label: z.ZodString;
+                        url: z.ZodString;
+                        description: z.ZodOptional<z.ZodString>;
+                        emoji: z.ZodOptional<z.ZodObject<{
+                            id: z.ZodOptional<z.ZodString>;
+                            name: z.ZodOptional<z.ZodString>;
+                            animated: z.ZodOptional<z.ZodBoolean>;
+                        }, z.core.$strip>>;
+                        disabled: z.ZodOptional<z.ZodBoolean>;
+                        custom_id: z.ZodOptional<z.ZodNever>;
+                    }, z.core.$strip>>;
+                }, z.core.$strip>>;
             }, z.core.$strip>]>;
         }, z.core.$strip>, z.ZodObject<{
             type: z.ZodLiteral<14>;
@@ -1298,7 +3063,156 @@ declare const sendMessageRequestSchema: z.ZodObject<{
                     }, z.core.$strip>>;
                     default: z.ZodOptional<z.ZodBoolean>;
                 }, z.core.$strip>>;
+            }, z.core.$strip>, z.ZodObject<{
+                type: z.ZodLiteral<25>;
+                groups: z.ZodArray<z.ZodObject<{
+                    label: z.ZodOptional<z.ZodString>;
+                    components: z.ZodArray<z.ZodObject<{
+                        type: z.ZodLiteral<26>;
+                        style: z.ZodLiteral<3>;
+                        label: z.ZodString;
+                        url: z.ZodString;
+                        description: z.ZodOptional<z.ZodString>;
+                        emoji: z.ZodOptional<z.ZodObject<{
+                            id: z.ZodOptional<z.ZodString>;
+                            name: z.ZodOptional<z.ZodString>;
+                            animated: z.ZodOptional<z.ZodBoolean>;
+                        }, z.core.$strip>>;
+                        disabled: z.ZodOptional<z.ZodBoolean>;
+                        custom_id: z.ZodOptional<z.ZodNever>;
+                    }, z.core.$strip>>;
+                }, z.core.$strip>>;
             }, z.core.$strip>]>>;
+        }, z.core.$strip>, z.ZodObject<{
+            type: z.ZodLiteral<24>;
+            items: z.ZodArray<z.ZodObject<{
+                label: z.ZodString;
+                description: z.ZodOptional<z.ZodString>;
+                expanded: z.ZodOptional<z.ZodBoolean>;
+                components: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+                    type: z.ZodLiteral<10>;
+                    content: z.ZodString;
+                }, z.core.$strip>, z.ZodObject<{
+                    type: z.ZodLiteral<9>;
+                    components: z.ZodArray<z.ZodObject<{
+                        type: z.ZodLiteral<10>;
+                        content: z.ZodString;
+                    }, z.core.$strip>>;
+                    accessory: z.ZodUnion<readonly [z.ZodObject<{
+                        type: z.ZodLiteral<11>;
+                        media: z.ZodObject<{
+                            url: z.ZodString;
+                        }, z.core.$strip>;
+                        description: z.ZodOptional<z.ZodString>;
+                        spoiler: z.ZodOptional<z.ZodBoolean>;
+                        size: z.ZodOptional<z.ZodNumber>;
+                    }, z.core.$strip>, z.ZodObject<{
+                        style: z.ZodLiteral<5>;
+                        url: z.ZodString;
+                        type: z.ZodLiteral<2>;
+                        label: z.ZodOptional<z.ZodString>;
+                        emoji: z.ZodOptional<z.ZodObject<{
+                            id: z.ZodOptional<z.ZodString>;
+                            name: z.ZodOptional<z.ZodString>;
+                            animated: z.ZodOptional<z.ZodBoolean>;
+                        }, z.core.$strip>>;
+                        disabled: z.ZodOptional<z.ZodBoolean>;
+                    }, z.core.$strip>, z.ZodObject<{
+                        type: z.ZodLiteral<25>;
+                        groups: z.ZodArray<z.ZodObject<{
+                            label: z.ZodOptional<z.ZodString>;
+                            components: z.ZodArray<z.ZodObject<{
+                                type: z.ZodLiteral<26>;
+                                style: z.ZodLiteral<3>;
+                                label: z.ZodString;
+                                url: z.ZodString;
+                                description: z.ZodOptional<z.ZodString>;
+                                emoji: z.ZodOptional<z.ZodObject<{
+                                    id: z.ZodOptional<z.ZodString>;
+                                    name: z.ZodOptional<z.ZodString>;
+                                    animated: z.ZodOptional<z.ZodBoolean>;
+                                }, z.core.$strip>>;
+                                disabled: z.ZodOptional<z.ZodBoolean>;
+                                custom_id: z.ZodOptional<z.ZodNever>;
+                            }, z.core.$strip>>;
+                        }, z.core.$strip>>;
+                    }, z.core.$strip>]>;
+                }, z.core.$strip>, z.ZodObject<{
+                    type: z.ZodLiteral<14>;
+                    divider: z.ZodOptional<z.ZodBoolean>;
+                    spacing: z.ZodOptional<z.ZodUnion<readonly [z.ZodLiteral<1>, z.ZodLiteral<2>]>>;
+                }, z.core.$strip>, z.ZodObject<{
+                    type: z.ZodLiteral<12>;
+                    items: z.ZodArray<z.ZodObject<{
+                        media: z.ZodObject<{
+                            url: z.ZodString;
+                        }, z.core.$strip>;
+                        description: z.ZodOptional<z.ZodString>;
+                        spoiler: z.ZodOptional<z.ZodBoolean>;
+                    }, z.core.$strip>>;
+                }, z.core.$strip>, z.ZodObject<{
+                    type: z.ZodLiteral<1>;
+                    components: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+                        style: z.ZodLiteral<5>;
+                        url: z.ZodString;
+                        type: z.ZodLiteral<2>;
+                        label: z.ZodOptional<z.ZodString>;
+                        emoji: z.ZodOptional<z.ZodObject<{
+                            id: z.ZodOptional<z.ZodString>;
+                            name: z.ZodOptional<z.ZodString>;
+                            animated: z.ZodOptional<z.ZodBoolean>;
+                        }, z.core.$strip>>;
+                        disabled: z.ZodOptional<z.ZodBoolean>;
+                    }, z.core.$strip>, z.ZodObject<{
+                        style: z.ZodUnion<readonly [z.ZodLiteral<1>, z.ZodLiteral<2>, z.ZodLiteral<3>, z.ZodLiteral<4>]>;
+                        custom_id: z.ZodString;
+                        type: z.ZodLiteral<2>;
+                        label: z.ZodOptional<z.ZodString>;
+                        emoji: z.ZodOptional<z.ZodObject<{
+                            id: z.ZodOptional<z.ZodString>;
+                            name: z.ZodOptional<z.ZodString>;
+                            animated: z.ZodOptional<z.ZodBoolean>;
+                        }, z.core.$strip>>;
+                        disabled: z.ZodOptional<z.ZodBoolean>;
+                    }, z.core.$strip>, z.ZodObject<{
+                        type: z.ZodLiteral<3>;
+                        custom_id: z.ZodString;
+                        placeholder: z.ZodOptional<z.ZodString>;
+                        min_values: z.ZodOptional<z.ZodNumber>;
+                        max_values: z.ZodOptional<z.ZodNumber>;
+                        options: z.ZodArray<z.ZodObject<{
+                            label: z.ZodString;
+                            value: z.ZodString;
+                            description: z.ZodOptional<z.ZodString>;
+                            emoji: z.ZodOptional<z.ZodObject<{
+                                id: z.ZodOptional<z.ZodString>;
+                                name: z.ZodOptional<z.ZodString>;
+                                animated: z.ZodOptional<z.ZodBoolean>;
+                            }, z.core.$strip>>;
+                            default: z.ZodOptional<z.ZodBoolean>;
+                        }, z.core.$strip>>;
+                    }, z.core.$strip>, z.ZodObject<{
+                        type: z.ZodLiteral<25>;
+                        groups: z.ZodArray<z.ZodObject<{
+                            label: z.ZodOptional<z.ZodString>;
+                            components: z.ZodArray<z.ZodObject<{
+                                type: z.ZodLiteral<26>;
+                                style: z.ZodLiteral<3>;
+                                label: z.ZodString;
+                                url: z.ZodString;
+                                description: z.ZodOptional<z.ZodString>;
+                                emoji: z.ZodOptional<z.ZodObject<{
+                                    id: z.ZodOptional<z.ZodString>;
+                                    name: z.ZodOptional<z.ZodString>;
+                                    animated: z.ZodOptional<z.ZodBoolean>;
+                                }, z.core.$strip>>;
+                                disabled: z.ZodOptional<z.ZodBoolean>;
+                                custom_id: z.ZodOptional<z.ZodNever>;
+                            }, z.core.$strip>>;
+                        }, z.core.$strip>>;
+                    }, z.core.$strip>]>>;
+                }, z.core.$strip>]>>;
+            }, z.core.$strip>>;
         }, z.core.$strip>]>]>>>;
         flags: z.ZodOptional<z.ZodNumber>;
         allowed_mentions: z.ZodOptional<z.ZodObject<{
@@ -1730,7 +3644,9 @@ declare function countPanelAutomationComponents(components: {
  * com o id do componente (o bot troca pelo de verdade no envio).
  */
 declare const ACTION_SLOT_URL = "https://delfus.app/acao/";
-/** Ids dos componentes que já têm lugar na árvore V2 (linhas, ao lado do texto, cartões). */
+/** Id do componente se o nó for um lugar (botão de link ou item do "⋯"); senão null. */
+declare function actionSlotId(node: unknown): string | null;
+/** Ids dos componentes que já têm lugar na árvore V2, em qualquer nível e na ordem da tela. */
 declare function actionSlotIds(tree: readonly unknown[]): Set<string>;
 declare const interactivePanelSchema: z.ZodObject<{
     id: z.ZodString;
@@ -1811,6 +3727,7 @@ declare const interactivePanelSchema: z.ZodObject<{
                 }, z.core.$strip>;
                 description: z.ZodOptional<z.ZodString>;
                 spoiler: z.ZodOptional<z.ZodBoolean>;
+                size: z.ZodOptional<z.ZodNumber>;
             }, z.core.$strip>, z.ZodObject<{
                 style: z.ZodLiteral<5>;
                 url: z.ZodString;
@@ -1822,6 +3739,25 @@ declare const interactivePanelSchema: z.ZodObject<{
                     animated: z.ZodOptional<z.ZodBoolean>;
                 }, z.core.$strip>>;
                 disabled: z.ZodOptional<z.ZodBoolean>;
+            }, z.core.$strip>, z.ZodObject<{
+                type: z.ZodLiteral<25>;
+                groups: z.ZodArray<z.ZodObject<{
+                    label: z.ZodOptional<z.ZodString>;
+                    components: z.ZodArray<z.ZodObject<{
+                        type: z.ZodLiteral<26>;
+                        style: z.ZodLiteral<3>;
+                        label: z.ZodString;
+                        url: z.ZodString;
+                        description: z.ZodOptional<z.ZodString>;
+                        emoji: z.ZodOptional<z.ZodObject<{
+                            id: z.ZodOptional<z.ZodString>;
+                            name: z.ZodOptional<z.ZodString>;
+                            animated: z.ZodOptional<z.ZodBoolean>;
+                        }, z.core.$strip>>;
+                        disabled: z.ZodOptional<z.ZodBoolean>;
+                        custom_id: z.ZodOptional<z.ZodNever>;
+                    }, z.core.$strip>>;
+                }, z.core.$strip>>;
             }, z.core.$strip>]>;
         }, z.core.$strip>, z.ZodObject<{
             type: z.ZodLiteral<14>;
@@ -1877,7 +3813,156 @@ declare const interactivePanelSchema: z.ZodObject<{
                     }, z.core.$strip>>;
                     default: z.ZodOptional<z.ZodBoolean>;
                 }, z.core.$strip>>;
+            }, z.core.$strip>, z.ZodObject<{
+                type: z.ZodLiteral<25>;
+                groups: z.ZodArray<z.ZodObject<{
+                    label: z.ZodOptional<z.ZodString>;
+                    components: z.ZodArray<z.ZodObject<{
+                        type: z.ZodLiteral<26>;
+                        style: z.ZodLiteral<3>;
+                        label: z.ZodString;
+                        url: z.ZodString;
+                        description: z.ZodOptional<z.ZodString>;
+                        emoji: z.ZodOptional<z.ZodObject<{
+                            id: z.ZodOptional<z.ZodString>;
+                            name: z.ZodOptional<z.ZodString>;
+                            animated: z.ZodOptional<z.ZodBoolean>;
+                        }, z.core.$strip>>;
+                        disabled: z.ZodOptional<z.ZodBoolean>;
+                        custom_id: z.ZodOptional<z.ZodNever>;
+                    }, z.core.$strip>>;
+                }, z.core.$strip>>;
             }, z.core.$strip>]>>;
+        }, z.core.$strip>, z.ZodObject<{
+            type: z.ZodLiteral<24>;
+            items: z.ZodArray<z.ZodObject<{
+                label: z.ZodString;
+                description: z.ZodOptional<z.ZodString>;
+                expanded: z.ZodOptional<z.ZodBoolean>;
+                components: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+                    type: z.ZodLiteral<10>;
+                    content: z.ZodString;
+                }, z.core.$strip>, z.ZodObject<{
+                    type: z.ZodLiteral<9>;
+                    components: z.ZodArray<z.ZodObject<{
+                        type: z.ZodLiteral<10>;
+                        content: z.ZodString;
+                    }, z.core.$strip>>;
+                    accessory: z.ZodUnion<readonly [z.ZodObject<{
+                        type: z.ZodLiteral<11>;
+                        media: z.ZodObject<{
+                            url: z.ZodString;
+                        }, z.core.$strip>;
+                        description: z.ZodOptional<z.ZodString>;
+                        spoiler: z.ZodOptional<z.ZodBoolean>;
+                        size: z.ZodOptional<z.ZodNumber>;
+                    }, z.core.$strip>, z.ZodObject<{
+                        style: z.ZodLiteral<5>;
+                        url: z.ZodString;
+                        type: z.ZodLiteral<2>;
+                        label: z.ZodOptional<z.ZodString>;
+                        emoji: z.ZodOptional<z.ZodObject<{
+                            id: z.ZodOptional<z.ZodString>;
+                            name: z.ZodOptional<z.ZodString>;
+                            animated: z.ZodOptional<z.ZodBoolean>;
+                        }, z.core.$strip>>;
+                        disabled: z.ZodOptional<z.ZodBoolean>;
+                    }, z.core.$strip>, z.ZodObject<{
+                        type: z.ZodLiteral<25>;
+                        groups: z.ZodArray<z.ZodObject<{
+                            label: z.ZodOptional<z.ZodString>;
+                            components: z.ZodArray<z.ZodObject<{
+                                type: z.ZodLiteral<26>;
+                                style: z.ZodLiteral<3>;
+                                label: z.ZodString;
+                                url: z.ZodString;
+                                description: z.ZodOptional<z.ZodString>;
+                                emoji: z.ZodOptional<z.ZodObject<{
+                                    id: z.ZodOptional<z.ZodString>;
+                                    name: z.ZodOptional<z.ZodString>;
+                                    animated: z.ZodOptional<z.ZodBoolean>;
+                                }, z.core.$strip>>;
+                                disabled: z.ZodOptional<z.ZodBoolean>;
+                                custom_id: z.ZodOptional<z.ZodNever>;
+                            }, z.core.$strip>>;
+                        }, z.core.$strip>>;
+                    }, z.core.$strip>]>;
+                }, z.core.$strip>, z.ZodObject<{
+                    type: z.ZodLiteral<14>;
+                    divider: z.ZodOptional<z.ZodBoolean>;
+                    spacing: z.ZodOptional<z.ZodUnion<readonly [z.ZodLiteral<1>, z.ZodLiteral<2>]>>;
+                }, z.core.$strip>, z.ZodObject<{
+                    type: z.ZodLiteral<12>;
+                    items: z.ZodArray<z.ZodObject<{
+                        media: z.ZodObject<{
+                            url: z.ZodString;
+                        }, z.core.$strip>;
+                        description: z.ZodOptional<z.ZodString>;
+                        spoiler: z.ZodOptional<z.ZodBoolean>;
+                    }, z.core.$strip>>;
+                }, z.core.$strip>, z.ZodObject<{
+                    type: z.ZodLiteral<1>;
+                    components: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+                        style: z.ZodLiteral<5>;
+                        url: z.ZodString;
+                        type: z.ZodLiteral<2>;
+                        label: z.ZodOptional<z.ZodString>;
+                        emoji: z.ZodOptional<z.ZodObject<{
+                            id: z.ZodOptional<z.ZodString>;
+                            name: z.ZodOptional<z.ZodString>;
+                            animated: z.ZodOptional<z.ZodBoolean>;
+                        }, z.core.$strip>>;
+                        disabled: z.ZodOptional<z.ZodBoolean>;
+                    }, z.core.$strip>, z.ZodObject<{
+                        style: z.ZodUnion<readonly [z.ZodLiteral<1>, z.ZodLiteral<2>, z.ZodLiteral<3>, z.ZodLiteral<4>]>;
+                        custom_id: z.ZodString;
+                        type: z.ZodLiteral<2>;
+                        label: z.ZodOptional<z.ZodString>;
+                        emoji: z.ZodOptional<z.ZodObject<{
+                            id: z.ZodOptional<z.ZodString>;
+                            name: z.ZodOptional<z.ZodString>;
+                            animated: z.ZodOptional<z.ZodBoolean>;
+                        }, z.core.$strip>>;
+                        disabled: z.ZodOptional<z.ZodBoolean>;
+                    }, z.core.$strip>, z.ZodObject<{
+                        type: z.ZodLiteral<3>;
+                        custom_id: z.ZodString;
+                        placeholder: z.ZodOptional<z.ZodString>;
+                        min_values: z.ZodOptional<z.ZodNumber>;
+                        max_values: z.ZodOptional<z.ZodNumber>;
+                        options: z.ZodArray<z.ZodObject<{
+                            label: z.ZodString;
+                            value: z.ZodString;
+                            description: z.ZodOptional<z.ZodString>;
+                            emoji: z.ZodOptional<z.ZodObject<{
+                                id: z.ZodOptional<z.ZodString>;
+                                name: z.ZodOptional<z.ZodString>;
+                                animated: z.ZodOptional<z.ZodBoolean>;
+                            }, z.core.$strip>>;
+                            default: z.ZodOptional<z.ZodBoolean>;
+                        }, z.core.$strip>>;
+                    }, z.core.$strip>, z.ZodObject<{
+                        type: z.ZodLiteral<25>;
+                        groups: z.ZodArray<z.ZodObject<{
+                            label: z.ZodOptional<z.ZodString>;
+                            components: z.ZodArray<z.ZodObject<{
+                                type: z.ZodLiteral<26>;
+                                style: z.ZodLiteral<3>;
+                                label: z.ZodString;
+                                url: z.ZodString;
+                                description: z.ZodOptional<z.ZodString>;
+                                emoji: z.ZodOptional<z.ZodObject<{
+                                    id: z.ZodOptional<z.ZodString>;
+                                    name: z.ZodOptional<z.ZodString>;
+                                    animated: z.ZodOptional<z.ZodBoolean>;
+                                }, z.core.$strip>>;
+                                disabled: z.ZodOptional<z.ZodBoolean>;
+                                custom_id: z.ZodOptional<z.ZodNever>;
+                            }, z.core.$strip>>;
+                        }, z.core.$strip>>;
+                    }, z.core.$strip>]>>;
+                }, z.core.$strip>]>>;
+            }, z.core.$strip>>;
         }, z.core.$strip>]>>;
         accent_color: z.ZodOptional<z.ZodNumber>;
         spoiler: z.ZodOptional<z.ZodBoolean>;
@@ -1897,6 +3982,7 @@ declare const interactivePanelSchema: z.ZodObject<{
             }, z.core.$strip>;
             description: z.ZodOptional<z.ZodString>;
             spoiler: z.ZodOptional<z.ZodBoolean>;
+            size: z.ZodOptional<z.ZodNumber>;
         }, z.core.$strip>, z.ZodObject<{
             style: z.ZodLiteral<5>;
             url: z.ZodString;
@@ -1908,6 +3994,25 @@ declare const interactivePanelSchema: z.ZodObject<{
                 animated: z.ZodOptional<z.ZodBoolean>;
             }, z.core.$strip>>;
             disabled: z.ZodOptional<z.ZodBoolean>;
+        }, z.core.$strip>, z.ZodObject<{
+            type: z.ZodLiteral<25>;
+            groups: z.ZodArray<z.ZodObject<{
+                label: z.ZodOptional<z.ZodString>;
+                components: z.ZodArray<z.ZodObject<{
+                    type: z.ZodLiteral<26>;
+                    style: z.ZodLiteral<3>;
+                    label: z.ZodString;
+                    url: z.ZodString;
+                    description: z.ZodOptional<z.ZodString>;
+                    emoji: z.ZodOptional<z.ZodObject<{
+                        id: z.ZodOptional<z.ZodString>;
+                        name: z.ZodOptional<z.ZodString>;
+                        animated: z.ZodOptional<z.ZodBoolean>;
+                    }, z.core.$strip>>;
+                    disabled: z.ZodOptional<z.ZodBoolean>;
+                    custom_id: z.ZodOptional<z.ZodNever>;
+                }, z.core.$strip>>;
+            }, z.core.$strip>>;
         }, z.core.$strip>]>;
     }, z.core.$strip>, z.ZodObject<{
         type: z.ZodLiteral<14>;
@@ -1963,7 +4068,156 @@ declare const interactivePanelSchema: z.ZodObject<{
                 }, z.core.$strip>>;
                 default: z.ZodOptional<z.ZodBoolean>;
             }, z.core.$strip>>;
+        }, z.core.$strip>, z.ZodObject<{
+            type: z.ZodLiteral<25>;
+            groups: z.ZodArray<z.ZodObject<{
+                label: z.ZodOptional<z.ZodString>;
+                components: z.ZodArray<z.ZodObject<{
+                    type: z.ZodLiteral<26>;
+                    style: z.ZodLiteral<3>;
+                    label: z.ZodString;
+                    url: z.ZodString;
+                    description: z.ZodOptional<z.ZodString>;
+                    emoji: z.ZodOptional<z.ZodObject<{
+                        id: z.ZodOptional<z.ZodString>;
+                        name: z.ZodOptional<z.ZodString>;
+                        animated: z.ZodOptional<z.ZodBoolean>;
+                    }, z.core.$strip>>;
+                    disabled: z.ZodOptional<z.ZodBoolean>;
+                    custom_id: z.ZodOptional<z.ZodNever>;
+                }, z.core.$strip>>;
+            }, z.core.$strip>>;
         }, z.core.$strip>]>>;
+    }, z.core.$strip>, z.ZodObject<{
+        type: z.ZodLiteral<24>;
+        items: z.ZodArray<z.ZodObject<{
+            label: z.ZodString;
+            description: z.ZodOptional<z.ZodString>;
+            expanded: z.ZodOptional<z.ZodBoolean>;
+            components: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+                type: z.ZodLiteral<10>;
+                content: z.ZodString;
+            }, z.core.$strip>, z.ZodObject<{
+                type: z.ZodLiteral<9>;
+                components: z.ZodArray<z.ZodObject<{
+                    type: z.ZodLiteral<10>;
+                    content: z.ZodString;
+                }, z.core.$strip>>;
+                accessory: z.ZodUnion<readonly [z.ZodObject<{
+                    type: z.ZodLiteral<11>;
+                    media: z.ZodObject<{
+                        url: z.ZodString;
+                    }, z.core.$strip>;
+                    description: z.ZodOptional<z.ZodString>;
+                    spoiler: z.ZodOptional<z.ZodBoolean>;
+                    size: z.ZodOptional<z.ZodNumber>;
+                }, z.core.$strip>, z.ZodObject<{
+                    style: z.ZodLiteral<5>;
+                    url: z.ZodString;
+                    type: z.ZodLiteral<2>;
+                    label: z.ZodOptional<z.ZodString>;
+                    emoji: z.ZodOptional<z.ZodObject<{
+                        id: z.ZodOptional<z.ZodString>;
+                        name: z.ZodOptional<z.ZodString>;
+                        animated: z.ZodOptional<z.ZodBoolean>;
+                    }, z.core.$strip>>;
+                    disabled: z.ZodOptional<z.ZodBoolean>;
+                }, z.core.$strip>, z.ZodObject<{
+                    type: z.ZodLiteral<25>;
+                    groups: z.ZodArray<z.ZodObject<{
+                        label: z.ZodOptional<z.ZodString>;
+                        components: z.ZodArray<z.ZodObject<{
+                            type: z.ZodLiteral<26>;
+                            style: z.ZodLiteral<3>;
+                            label: z.ZodString;
+                            url: z.ZodString;
+                            description: z.ZodOptional<z.ZodString>;
+                            emoji: z.ZodOptional<z.ZodObject<{
+                                id: z.ZodOptional<z.ZodString>;
+                                name: z.ZodOptional<z.ZodString>;
+                                animated: z.ZodOptional<z.ZodBoolean>;
+                            }, z.core.$strip>>;
+                            disabled: z.ZodOptional<z.ZodBoolean>;
+                            custom_id: z.ZodOptional<z.ZodNever>;
+                        }, z.core.$strip>>;
+                    }, z.core.$strip>>;
+                }, z.core.$strip>]>;
+            }, z.core.$strip>, z.ZodObject<{
+                type: z.ZodLiteral<14>;
+                divider: z.ZodOptional<z.ZodBoolean>;
+                spacing: z.ZodOptional<z.ZodUnion<readonly [z.ZodLiteral<1>, z.ZodLiteral<2>]>>;
+            }, z.core.$strip>, z.ZodObject<{
+                type: z.ZodLiteral<12>;
+                items: z.ZodArray<z.ZodObject<{
+                    media: z.ZodObject<{
+                        url: z.ZodString;
+                    }, z.core.$strip>;
+                    description: z.ZodOptional<z.ZodString>;
+                    spoiler: z.ZodOptional<z.ZodBoolean>;
+                }, z.core.$strip>>;
+            }, z.core.$strip>, z.ZodObject<{
+                type: z.ZodLiteral<1>;
+                components: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+                    style: z.ZodLiteral<5>;
+                    url: z.ZodString;
+                    type: z.ZodLiteral<2>;
+                    label: z.ZodOptional<z.ZodString>;
+                    emoji: z.ZodOptional<z.ZodObject<{
+                        id: z.ZodOptional<z.ZodString>;
+                        name: z.ZodOptional<z.ZodString>;
+                        animated: z.ZodOptional<z.ZodBoolean>;
+                    }, z.core.$strip>>;
+                    disabled: z.ZodOptional<z.ZodBoolean>;
+                }, z.core.$strip>, z.ZodObject<{
+                    style: z.ZodUnion<readonly [z.ZodLiteral<1>, z.ZodLiteral<2>, z.ZodLiteral<3>, z.ZodLiteral<4>]>;
+                    custom_id: z.ZodString;
+                    type: z.ZodLiteral<2>;
+                    label: z.ZodOptional<z.ZodString>;
+                    emoji: z.ZodOptional<z.ZodObject<{
+                        id: z.ZodOptional<z.ZodString>;
+                        name: z.ZodOptional<z.ZodString>;
+                        animated: z.ZodOptional<z.ZodBoolean>;
+                    }, z.core.$strip>>;
+                    disabled: z.ZodOptional<z.ZodBoolean>;
+                }, z.core.$strip>, z.ZodObject<{
+                    type: z.ZodLiteral<3>;
+                    custom_id: z.ZodString;
+                    placeholder: z.ZodOptional<z.ZodString>;
+                    min_values: z.ZodOptional<z.ZodNumber>;
+                    max_values: z.ZodOptional<z.ZodNumber>;
+                    options: z.ZodArray<z.ZodObject<{
+                        label: z.ZodString;
+                        value: z.ZodString;
+                        description: z.ZodOptional<z.ZodString>;
+                        emoji: z.ZodOptional<z.ZodObject<{
+                            id: z.ZodOptional<z.ZodString>;
+                            name: z.ZodOptional<z.ZodString>;
+                            animated: z.ZodOptional<z.ZodBoolean>;
+                        }, z.core.$strip>>;
+                        default: z.ZodOptional<z.ZodBoolean>;
+                    }, z.core.$strip>>;
+                }, z.core.$strip>, z.ZodObject<{
+                    type: z.ZodLiteral<25>;
+                    groups: z.ZodArray<z.ZodObject<{
+                        label: z.ZodOptional<z.ZodString>;
+                        components: z.ZodArray<z.ZodObject<{
+                            type: z.ZodLiteral<26>;
+                            style: z.ZodLiteral<3>;
+                            label: z.ZodString;
+                            url: z.ZodString;
+                            description: z.ZodOptional<z.ZodString>;
+                            emoji: z.ZodOptional<z.ZodObject<{
+                                id: z.ZodOptional<z.ZodString>;
+                                name: z.ZodOptional<z.ZodString>;
+                                animated: z.ZodOptional<z.ZodBoolean>;
+                            }, z.core.$strip>>;
+                            disabled: z.ZodOptional<z.ZodBoolean>;
+                            custom_id: z.ZodOptional<z.ZodNever>;
+                        }, z.core.$strip>>;
+                    }, z.core.$strip>>;
+                }, z.core.$strip>]>>;
+            }, z.core.$strip>]>>;
+        }, z.core.$strip>>;
     }, z.core.$strip>]>>>;
     components: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
         id: z.ZodString;
@@ -2170,6 +4424,7 @@ declare const interactivePanelsConfigSchema: z.ZodObject<{
                     }, z.core.$strip>;
                     description: z.ZodOptional<z.ZodString>;
                     spoiler: z.ZodOptional<z.ZodBoolean>;
+                    size: z.ZodOptional<z.ZodNumber>;
                 }, z.core.$strip>, z.ZodObject<{
                     style: z.ZodLiteral<5>;
                     url: z.ZodString;
@@ -2181,6 +4436,25 @@ declare const interactivePanelsConfigSchema: z.ZodObject<{
                         animated: z.ZodOptional<z.ZodBoolean>;
                     }, z.core.$strip>>;
                     disabled: z.ZodOptional<z.ZodBoolean>;
+                }, z.core.$strip>, z.ZodObject<{
+                    type: z.ZodLiteral<25>;
+                    groups: z.ZodArray<z.ZodObject<{
+                        label: z.ZodOptional<z.ZodString>;
+                        components: z.ZodArray<z.ZodObject<{
+                            type: z.ZodLiteral<26>;
+                            style: z.ZodLiteral<3>;
+                            label: z.ZodString;
+                            url: z.ZodString;
+                            description: z.ZodOptional<z.ZodString>;
+                            emoji: z.ZodOptional<z.ZodObject<{
+                                id: z.ZodOptional<z.ZodString>;
+                                name: z.ZodOptional<z.ZodString>;
+                                animated: z.ZodOptional<z.ZodBoolean>;
+                            }, z.core.$strip>>;
+                            disabled: z.ZodOptional<z.ZodBoolean>;
+                            custom_id: z.ZodOptional<z.ZodNever>;
+                        }, z.core.$strip>>;
+                    }, z.core.$strip>>;
                 }, z.core.$strip>]>;
             }, z.core.$strip>, z.ZodObject<{
                 type: z.ZodLiteral<14>;
@@ -2236,7 +4510,156 @@ declare const interactivePanelsConfigSchema: z.ZodObject<{
                         }, z.core.$strip>>;
                         default: z.ZodOptional<z.ZodBoolean>;
                     }, z.core.$strip>>;
+                }, z.core.$strip>, z.ZodObject<{
+                    type: z.ZodLiteral<25>;
+                    groups: z.ZodArray<z.ZodObject<{
+                        label: z.ZodOptional<z.ZodString>;
+                        components: z.ZodArray<z.ZodObject<{
+                            type: z.ZodLiteral<26>;
+                            style: z.ZodLiteral<3>;
+                            label: z.ZodString;
+                            url: z.ZodString;
+                            description: z.ZodOptional<z.ZodString>;
+                            emoji: z.ZodOptional<z.ZodObject<{
+                                id: z.ZodOptional<z.ZodString>;
+                                name: z.ZodOptional<z.ZodString>;
+                                animated: z.ZodOptional<z.ZodBoolean>;
+                            }, z.core.$strip>>;
+                            disabled: z.ZodOptional<z.ZodBoolean>;
+                            custom_id: z.ZodOptional<z.ZodNever>;
+                        }, z.core.$strip>>;
+                    }, z.core.$strip>>;
                 }, z.core.$strip>]>>;
+            }, z.core.$strip>, z.ZodObject<{
+                type: z.ZodLiteral<24>;
+                items: z.ZodArray<z.ZodObject<{
+                    label: z.ZodString;
+                    description: z.ZodOptional<z.ZodString>;
+                    expanded: z.ZodOptional<z.ZodBoolean>;
+                    components: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+                        type: z.ZodLiteral<10>;
+                        content: z.ZodString;
+                    }, z.core.$strip>, z.ZodObject<{
+                        type: z.ZodLiteral<9>;
+                        components: z.ZodArray<z.ZodObject<{
+                            type: z.ZodLiteral<10>;
+                            content: z.ZodString;
+                        }, z.core.$strip>>;
+                        accessory: z.ZodUnion<readonly [z.ZodObject<{
+                            type: z.ZodLiteral<11>;
+                            media: z.ZodObject<{
+                                url: z.ZodString;
+                            }, z.core.$strip>;
+                            description: z.ZodOptional<z.ZodString>;
+                            spoiler: z.ZodOptional<z.ZodBoolean>;
+                            size: z.ZodOptional<z.ZodNumber>;
+                        }, z.core.$strip>, z.ZodObject<{
+                            style: z.ZodLiteral<5>;
+                            url: z.ZodString;
+                            type: z.ZodLiteral<2>;
+                            label: z.ZodOptional<z.ZodString>;
+                            emoji: z.ZodOptional<z.ZodObject<{
+                                id: z.ZodOptional<z.ZodString>;
+                                name: z.ZodOptional<z.ZodString>;
+                                animated: z.ZodOptional<z.ZodBoolean>;
+                            }, z.core.$strip>>;
+                            disabled: z.ZodOptional<z.ZodBoolean>;
+                        }, z.core.$strip>, z.ZodObject<{
+                            type: z.ZodLiteral<25>;
+                            groups: z.ZodArray<z.ZodObject<{
+                                label: z.ZodOptional<z.ZodString>;
+                                components: z.ZodArray<z.ZodObject<{
+                                    type: z.ZodLiteral<26>;
+                                    style: z.ZodLiteral<3>;
+                                    label: z.ZodString;
+                                    url: z.ZodString;
+                                    description: z.ZodOptional<z.ZodString>;
+                                    emoji: z.ZodOptional<z.ZodObject<{
+                                        id: z.ZodOptional<z.ZodString>;
+                                        name: z.ZodOptional<z.ZodString>;
+                                        animated: z.ZodOptional<z.ZodBoolean>;
+                                    }, z.core.$strip>>;
+                                    disabled: z.ZodOptional<z.ZodBoolean>;
+                                    custom_id: z.ZodOptional<z.ZodNever>;
+                                }, z.core.$strip>>;
+                            }, z.core.$strip>>;
+                        }, z.core.$strip>]>;
+                    }, z.core.$strip>, z.ZodObject<{
+                        type: z.ZodLiteral<14>;
+                        divider: z.ZodOptional<z.ZodBoolean>;
+                        spacing: z.ZodOptional<z.ZodUnion<readonly [z.ZodLiteral<1>, z.ZodLiteral<2>]>>;
+                    }, z.core.$strip>, z.ZodObject<{
+                        type: z.ZodLiteral<12>;
+                        items: z.ZodArray<z.ZodObject<{
+                            media: z.ZodObject<{
+                                url: z.ZodString;
+                            }, z.core.$strip>;
+                            description: z.ZodOptional<z.ZodString>;
+                            spoiler: z.ZodOptional<z.ZodBoolean>;
+                        }, z.core.$strip>>;
+                    }, z.core.$strip>, z.ZodObject<{
+                        type: z.ZodLiteral<1>;
+                        components: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+                            style: z.ZodLiteral<5>;
+                            url: z.ZodString;
+                            type: z.ZodLiteral<2>;
+                            label: z.ZodOptional<z.ZodString>;
+                            emoji: z.ZodOptional<z.ZodObject<{
+                                id: z.ZodOptional<z.ZodString>;
+                                name: z.ZodOptional<z.ZodString>;
+                                animated: z.ZodOptional<z.ZodBoolean>;
+                            }, z.core.$strip>>;
+                            disabled: z.ZodOptional<z.ZodBoolean>;
+                        }, z.core.$strip>, z.ZodObject<{
+                            style: z.ZodUnion<readonly [z.ZodLiteral<1>, z.ZodLiteral<2>, z.ZodLiteral<3>, z.ZodLiteral<4>]>;
+                            custom_id: z.ZodString;
+                            type: z.ZodLiteral<2>;
+                            label: z.ZodOptional<z.ZodString>;
+                            emoji: z.ZodOptional<z.ZodObject<{
+                                id: z.ZodOptional<z.ZodString>;
+                                name: z.ZodOptional<z.ZodString>;
+                                animated: z.ZodOptional<z.ZodBoolean>;
+                            }, z.core.$strip>>;
+                            disabled: z.ZodOptional<z.ZodBoolean>;
+                        }, z.core.$strip>, z.ZodObject<{
+                            type: z.ZodLiteral<3>;
+                            custom_id: z.ZodString;
+                            placeholder: z.ZodOptional<z.ZodString>;
+                            min_values: z.ZodOptional<z.ZodNumber>;
+                            max_values: z.ZodOptional<z.ZodNumber>;
+                            options: z.ZodArray<z.ZodObject<{
+                                label: z.ZodString;
+                                value: z.ZodString;
+                                description: z.ZodOptional<z.ZodString>;
+                                emoji: z.ZodOptional<z.ZodObject<{
+                                    id: z.ZodOptional<z.ZodString>;
+                                    name: z.ZodOptional<z.ZodString>;
+                                    animated: z.ZodOptional<z.ZodBoolean>;
+                                }, z.core.$strip>>;
+                                default: z.ZodOptional<z.ZodBoolean>;
+                            }, z.core.$strip>>;
+                        }, z.core.$strip>, z.ZodObject<{
+                            type: z.ZodLiteral<25>;
+                            groups: z.ZodArray<z.ZodObject<{
+                                label: z.ZodOptional<z.ZodString>;
+                                components: z.ZodArray<z.ZodObject<{
+                                    type: z.ZodLiteral<26>;
+                                    style: z.ZodLiteral<3>;
+                                    label: z.ZodString;
+                                    url: z.ZodString;
+                                    description: z.ZodOptional<z.ZodString>;
+                                    emoji: z.ZodOptional<z.ZodObject<{
+                                        id: z.ZodOptional<z.ZodString>;
+                                        name: z.ZodOptional<z.ZodString>;
+                                        animated: z.ZodOptional<z.ZodBoolean>;
+                                    }, z.core.$strip>>;
+                                    disabled: z.ZodOptional<z.ZodBoolean>;
+                                    custom_id: z.ZodOptional<z.ZodNever>;
+                                }, z.core.$strip>>;
+                            }, z.core.$strip>>;
+                        }, z.core.$strip>]>>;
+                    }, z.core.$strip>]>>;
+                }, z.core.$strip>>;
             }, z.core.$strip>]>>;
             accent_color: z.ZodOptional<z.ZodNumber>;
             spoiler: z.ZodOptional<z.ZodBoolean>;
@@ -2256,6 +4679,7 @@ declare const interactivePanelsConfigSchema: z.ZodObject<{
                 }, z.core.$strip>;
                 description: z.ZodOptional<z.ZodString>;
                 spoiler: z.ZodOptional<z.ZodBoolean>;
+                size: z.ZodOptional<z.ZodNumber>;
             }, z.core.$strip>, z.ZodObject<{
                 style: z.ZodLiteral<5>;
                 url: z.ZodString;
@@ -2267,6 +4691,25 @@ declare const interactivePanelsConfigSchema: z.ZodObject<{
                     animated: z.ZodOptional<z.ZodBoolean>;
                 }, z.core.$strip>>;
                 disabled: z.ZodOptional<z.ZodBoolean>;
+            }, z.core.$strip>, z.ZodObject<{
+                type: z.ZodLiteral<25>;
+                groups: z.ZodArray<z.ZodObject<{
+                    label: z.ZodOptional<z.ZodString>;
+                    components: z.ZodArray<z.ZodObject<{
+                        type: z.ZodLiteral<26>;
+                        style: z.ZodLiteral<3>;
+                        label: z.ZodString;
+                        url: z.ZodString;
+                        description: z.ZodOptional<z.ZodString>;
+                        emoji: z.ZodOptional<z.ZodObject<{
+                            id: z.ZodOptional<z.ZodString>;
+                            name: z.ZodOptional<z.ZodString>;
+                            animated: z.ZodOptional<z.ZodBoolean>;
+                        }, z.core.$strip>>;
+                        disabled: z.ZodOptional<z.ZodBoolean>;
+                        custom_id: z.ZodOptional<z.ZodNever>;
+                    }, z.core.$strip>>;
+                }, z.core.$strip>>;
             }, z.core.$strip>]>;
         }, z.core.$strip>, z.ZodObject<{
             type: z.ZodLiteral<14>;
@@ -2322,7 +4765,156 @@ declare const interactivePanelsConfigSchema: z.ZodObject<{
                     }, z.core.$strip>>;
                     default: z.ZodOptional<z.ZodBoolean>;
                 }, z.core.$strip>>;
+            }, z.core.$strip>, z.ZodObject<{
+                type: z.ZodLiteral<25>;
+                groups: z.ZodArray<z.ZodObject<{
+                    label: z.ZodOptional<z.ZodString>;
+                    components: z.ZodArray<z.ZodObject<{
+                        type: z.ZodLiteral<26>;
+                        style: z.ZodLiteral<3>;
+                        label: z.ZodString;
+                        url: z.ZodString;
+                        description: z.ZodOptional<z.ZodString>;
+                        emoji: z.ZodOptional<z.ZodObject<{
+                            id: z.ZodOptional<z.ZodString>;
+                            name: z.ZodOptional<z.ZodString>;
+                            animated: z.ZodOptional<z.ZodBoolean>;
+                        }, z.core.$strip>>;
+                        disabled: z.ZodOptional<z.ZodBoolean>;
+                        custom_id: z.ZodOptional<z.ZodNever>;
+                    }, z.core.$strip>>;
+                }, z.core.$strip>>;
             }, z.core.$strip>]>>;
+        }, z.core.$strip>, z.ZodObject<{
+            type: z.ZodLiteral<24>;
+            items: z.ZodArray<z.ZodObject<{
+                label: z.ZodString;
+                description: z.ZodOptional<z.ZodString>;
+                expanded: z.ZodOptional<z.ZodBoolean>;
+                components: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+                    type: z.ZodLiteral<10>;
+                    content: z.ZodString;
+                }, z.core.$strip>, z.ZodObject<{
+                    type: z.ZodLiteral<9>;
+                    components: z.ZodArray<z.ZodObject<{
+                        type: z.ZodLiteral<10>;
+                        content: z.ZodString;
+                    }, z.core.$strip>>;
+                    accessory: z.ZodUnion<readonly [z.ZodObject<{
+                        type: z.ZodLiteral<11>;
+                        media: z.ZodObject<{
+                            url: z.ZodString;
+                        }, z.core.$strip>;
+                        description: z.ZodOptional<z.ZodString>;
+                        spoiler: z.ZodOptional<z.ZodBoolean>;
+                        size: z.ZodOptional<z.ZodNumber>;
+                    }, z.core.$strip>, z.ZodObject<{
+                        style: z.ZodLiteral<5>;
+                        url: z.ZodString;
+                        type: z.ZodLiteral<2>;
+                        label: z.ZodOptional<z.ZodString>;
+                        emoji: z.ZodOptional<z.ZodObject<{
+                            id: z.ZodOptional<z.ZodString>;
+                            name: z.ZodOptional<z.ZodString>;
+                            animated: z.ZodOptional<z.ZodBoolean>;
+                        }, z.core.$strip>>;
+                        disabled: z.ZodOptional<z.ZodBoolean>;
+                    }, z.core.$strip>, z.ZodObject<{
+                        type: z.ZodLiteral<25>;
+                        groups: z.ZodArray<z.ZodObject<{
+                            label: z.ZodOptional<z.ZodString>;
+                            components: z.ZodArray<z.ZodObject<{
+                                type: z.ZodLiteral<26>;
+                                style: z.ZodLiteral<3>;
+                                label: z.ZodString;
+                                url: z.ZodString;
+                                description: z.ZodOptional<z.ZodString>;
+                                emoji: z.ZodOptional<z.ZodObject<{
+                                    id: z.ZodOptional<z.ZodString>;
+                                    name: z.ZodOptional<z.ZodString>;
+                                    animated: z.ZodOptional<z.ZodBoolean>;
+                                }, z.core.$strip>>;
+                                disabled: z.ZodOptional<z.ZodBoolean>;
+                                custom_id: z.ZodOptional<z.ZodNever>;
+                            }, z.core.$strip>>;
+                        }, z.core.$strip>>;
+                    }, z.core.$strip>]>;
+                }, z.core.$strip>, z.ZodObject<{
+                    type: z.ZodLiteral<14>;
+                    divider: z.ZodOptional<z.ZodBoolean>;
+                    spacing: z.ZodOptional<z.ZodUnion<readonly [z.ZodLiteral<1>, z.ZodLiteral<2>]>>;
+                }, z.core.$strip>, z.ZodObject<{
+                    type: z.ZodLiteral<12>;
+                    items: z.ZodArray<z.ZodObject<{
+                        media: z.ZodObject<{
+                            url: z.ZodString;
+                        }, z.core.$strip>;
+                        description: z.ZodOptional<z.ZodString>;
+                        spoiler: z.ZodOptional<z.ZodBoolean>;
+                    }, z.core.$strip>>;
+                }, z.core.$strip>, z.ZodObject<{
+                    type: z.ZodLiteral<1>;
+                    components: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+                        style: z.ZodLiteral<5>;
+                        url: z.ZodString;
+                        type: z.ZodLiteral<2>;
+                        label: z.ZodOptional<z.ZodString>;
+                        emoji: z.ZodOptional<z.ZodObject<{
+                            id: z.ZodOptional<z.ZodString>;
+                            name: z.ZodOptional<z.ZodString>;
+                            animated: z.ZodOptional<z.ZodBoolean>;
+                        }, z.core.$strip>>;
+                        disabled: z.ZodOptional<z.ZodBoolean>;
+                    }, z.core.$strip>, z.ZodObject<{
+                        style: z.ZodUnion<readonly [z.ZodLiteral<1>, z.ZodLiteral<2>, z.ZodLiteral<3>, z.ZodLiteral<4>]>;
+                        custom_id: z.ZodString;
+                        type: z.ZodLiteral<2>;
+                        label: z.ZodOptional<z.ZodString>;
+                        emoji: z.ZodOptional<z.ZodObject<{
+                            id: z.ZodOptional<z.ZodString>;
+                            name: z.ZodOptional<z.ZodString>;
+                            animated: z.ZodOptional<z.ZodBoolean>;
+                        }, z.core.$strip>>;
+                        disabled: z.ZodOptional<z.ZodBoolean>;
+                    }, z.core.$strip>, z.ZodObject<{
+                        type: z.ZodLiteral<3>;
+                        custom_id: z.ZodString;
+                        placeholder: z.ZodOptional<z.ZodString>;
+                        min_values: z.ZodOptional<z.ZodNumber>;
+                        max_values: z.ZodOptional<z.ZodNumber>;
+                        options: z.ZodArray<z.ZodObject<{
+                            label: z.ZodString;
+                            value: z.ZodString;
+                            description: z.ZodOptional<z.ZodString>;
+                            emoji: z.ZodOptional<z.ZodObject<{
+                                id: z.ZodOptional<z.ZodString>;
+                                name: z.ZodOptional<z.ZodString>;
+                                animated: z.ZodOptional<z.ZodBoolean>;
+                            }, z.core.$strip>>;
+                            default: z.ZodOptional<z.ZodBoolean>;
+                        }, z.core.$strip>>;
+                    }, z.core.$strip>, z.ZodObject<{
+                        type: z.ZodLiteral<25>;
+                        groups: z.ZodArray<z.ZodObject<{
+                            label: z.ZodOptional<z.ZodString>;
+                            components: z.ZodArray<z.ZodObject<{
+                                type: z.ZodLiteral<26>;
+                                style: z.ZodLiteral<3>;
+                                label: z.ZodString;
+                                url: z.ZodString;
+                                description: z.ZodOptional<z.ZodString>;
+                                emoji: z.ZodOptional<z.ZodObject<{
+                                    id: z.ZodOptional<z.ZodString>;
+                                    name: z.ZodOptional<z.ZodString>;
+                                    animated: z.ZodOptional<z.ZodBoolean>;
+                                }, z.core.$strip>>;
+                                disabled: z.ZodOptional<z.ZodBoolean>;
+                                custom_id: z.ZodOptional<z.ZodNever>;
+                            }, z.core.$strip>>;
+                        }, z.core.$strip>>;
+                    }, z.core.$strip>]>>;
+                }, z.core.$strip>]>>;
+            }, z.core.$strip>>;
         }, z.core.$strip>]>>>;
         components: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
             id: z.ZodString;
@@ -3329,4 +5921,4 @@ declare function resolvePlanFeatures(input: {
 /** Cabe mais um? `null` = sem limite. Quem já tem `count` acima do limite mantém, mas não cria. */
 declare const canAddMore: (limit: number | null, count: number) => boolean;
 
-export { ACTION_SLOT_URL, type ActionRow, type AllowedMentions, type ComponentV2, type Container, ERROR_CODES, type Embed, type EmbedField, type Emoji, FORM_DECISION_TAG_KEYS, FORM_INPUT_TYPES, FORM_LIMITS, type Form, type FormAction, type FormAutoAction, type FormDestination, type FormField, type FormFieldType, type FormInputField, type FormOption, type FormReview, type FormsConfig, type InteractivePanel, type InteractivePanelsConfig, LIMITS, type Limits, type LinkButton, type MediaGallery, type MediaItem, type Message, type MessageComponent, PLACEHOLDERS, PLACEHOLDER_PATTERN, PLAN_FEATURES, PREMIUM_SEED, type PanelAction, type PanelButton, type PanelComponent, type PanelGate, type PanelSelect, type PlaceholderKey, type PlanFeatureDef, type PlanFeatureKey, type PlanFeatureOverride, type PlanFeatureValue, type PlanFeatures, ROLE_ACTION_REMOVE_MAX, type Section, type SendErrorCode, type SendMessageRequest, type SendMessageResponse, type Separator, type TagLossDm, type TextDisplay, type Thumbnail, type TimestampStyle, actionButtonSchema, actionRowSchema, actionSlotIds, allowedMentionsSchema, canAddMore, componentSchema, componentV2Schema, componentsV2TotalChars, containerSchema, containerSubComponentSchema, containsPlaceholder, countComponentsV2, countPanelAutomationComponents, countPanelAutomationRows, discordTimestamp, embedFieldSchema, embedSchema, embedTotalChars, emojiSchema, formActionSchema, formAutoActionSchema, formAvailabilitySchema, formChannelFieldSchema, formCheckboxFieldSchema, formCheckboxesFieldSchema, formDestinationSchema, formFieldSchema, formFileFieldSchema, formIdSchema, formLimitsSchema, formMentionableFieldSchema, formOptionSchema, formRadioFieldSchema, formReviewSchema, formRoleFieldSchema, formSchema, formSelectFieldSchema, formTextBlockSchema, formTextFieldSchema, formUserFieldSchema, formsConfigSchema, interactivePanelSchema, interactivePanelsConfigSchema, isComponentV2, isPlanFeatureKey, linkButtonSchema, mediaGallerySchema, mediaItemSchema, messageSchema, panelActionSchema, panelButtonSchema, panelComponentSchema, panelGateSchema, panelSelectOptionSchema, panelSelectSchema, resolvePlaceholders, resolvePlanFeatures, sectionSchema, selectMenuSchema, selectOptionSchema, sendErrorSchema, sendMessageRequestSchema, sendMessageResponseSchema, separatorSchema, snowflakeSchema, tagLossDmSchema, textDisplaySchema, thumbnailSchema, timePlaceholderValues, urlSchema, usernameSchema };
+export { ACTION_SLOT_URL, type ActionRow, type ActionRowV2, type AllowedMentions, type Collapsible, type CollapsibleItem, type ComponentNodeV2, type ComponentPathV2, type ComponentV2, type ComponentVisitorV2, type Container, ERROR_CODES, type Embed, type EmbedField, type Emoji, FORM_DECISION_TAG_KEYS, FORM_INPUT_TYPES, FORM_LIMITS, type Form, type FormAction, type FormAutoAction, type FormDestination, type FormField, type FormFieldType, type FormInputField, type FormOption, type FormReview, type FormsConfig, type InteractivePanel, type InteractivePanelsConfig, LIMITS, type Limits, type LinkButton, type MediaGallery, type MediaItem, type MenuActionItem, type Message, type MessageComponent, type OverflowMenu, PLACEHOLDERS, PLACEHOLDER_PATTERN, PLAN_FEATURES, PREMIUM_SEED, type PanelAction, type PanelButton, type PanelComponent, type PanelGate, type PanelSelect, type PlaceholderKey, type PlanFeatureDef, type PlanFeatureKey, type PlanFeatureOverride, type PlanFeatureValue, type PlanFeatures, ROLE_ACTION_REMOVE_MAX, type Section, type SendErrorCode, type SendMessageRequest, type SendMessageResponse, type Separator, type TagLossDm, type TextDisplay, type Thumbnail, type TimestampStyle, actionButtonSchema, actionRowSchema, actionRowV2Schema, actionSlotId, actionSlotIds, allowedMentionsSchema, canAddMore, clickableUrlsV2, collapsibleItemSchema, collapsibleSchema, collapsibleSubComponentSchema, componentSchema, componentV2Schema, componentsV2TotalChars, containerSchema, containerSubComponentSchema, containsPlaceholder, countComponentsV2, countPanelAutomationComponents, countPanelAutomationRows, discordTimestamp, embedFieldSchema, embedSchema, embedTotalChars, emojiSchema, formActionSchema, formAutoActionSchema, formAvailabilitySchema, formChannelFieldSchema, formCheckboxFieldSchema, formCheckboxesFieldSchema, formDestinationSchema, formFieldSchema, formFileFieldSchema, formIdSchema, formLimitsSchema, formMentionableFieldSchema, formOptionSchema, formRadioFieldSchema, formReviewSchema, formRoleFieldSchema, formSchema, formSelectFieldSchema, formTextBlockSchema, formTextFieldSchema, formUserFieldSchema, formsConfigSchema, interactivePanelSchema, interactivePanelsConfigSchema, isComponentV2, isPlanFeatureKey, linkButtonSchema, mediaGallerySchema, mediaItemSchema, menuActionItemSchema, messageSchema, overflowMenuSchema, panelActionSchema, panelButtonSchema, panelComponentSchema, panelGateSchema, panelSelectOptionSchema, panelSelectSchema, resolvePlaceholders, resolvePlanFeatures, sectionSchema, selectMenuSchema, selectOptionSchema, sendErrorSchema, sendMessageRequestSchema, sendMessageResponseSchema, separatorSchema, snowflakeSchema, tagLossDmSchema, textDisplaySchema, thumbnailSchema, timePlaceholderValues, urlSchema, usernameSchema, visitComponentsV2 };

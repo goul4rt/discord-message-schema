@@ -883,4 +883,39 @@ declare const INVALID_FORMS: readonly [{
     };
 }];
 
-export { EVENT_DROPS_HALLOWEEN_2026, EVENT_DROPS_HALLOWEEN_2026_PARSED, EVENT_DROPS_INVALID, INVALID_FORMS, INVALID_MESSAGES, INVALID_PANEL_ACTIONS, INVALID_SEND_REQUESTS, VALID_FORMS, VALID_MESSAGES, VALID_PANEL_ACTIONS, VALID_SEND_REQUESTS };
+declare const VALID_BLOCK_MESSAGES: {
+    name: string;
+    message: {
+        flags: number;
+        components: unknown[];
+    };
+}[];
+declare const INVALID_BLOCK_MESSAGES: ({
+    name: string;
+    message: {
+        flags: number;
+        components: unknown[];
+    };
+    twin: {
+        flags: number;
+        components: unknown[];
+    };
+} | {
+    name: string;
+    message: {
+        content: string;
+        components: {
+            type: number;
+            components: unknown[];
+        }[];
+    };
+    twin: {
+        content: string;
+        components: {
+            type: number;
+            components: unknown[];
+        }[];
+    };
+})[];
+
+export { EVENT_DROPS_HALLOWEEN_2026, EVENT_DROPS_HALLOWEEN_2026_PARSED, EVENT_DROPS_INVALID, INVALID_BLOCK_MESSAGES, INVALID_FORMS, INVALID_MESSAGES, INVALID_PANEL_ACTIONS, INVALID_SEND_REQUESTS, VALID_BLOCK_MESSAGES, VALID_FORMS, VALID_MESSAGES, VALID_PANEL_ACTIONS, VALID_SEND_REQUESTS };
